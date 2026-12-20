@@ -1,0 +1,91 @@
+---
+title: "Getting started"
+description: "Install Dataverse.Analyzers in SDK-style and legacy .NET projects, verify rules run in your build and find the right rule reference."
+---
+
+# Getting started
+
+Dataverse.Analyzers is a Roslyn analyzer package for C# projects that extend or integrate with Microsoft Dataverse. It combines rules for plug-ins and custom workflow activities with rules for .NET applications that use the Dataverse SDK and `Microsoft.PowerPlatform.Dataverse.Client` (`ServiceClient`).
+
+The package runs during compilation and in the IDE. It does not inject or edit project files, `.editorconfig` files or generated code.
+
+## Requirements
+
+- Visual Studio 2022 17.8 or newer, or the .NET SDK 8 or newer, so the compiler host supports the Roslyn 4.8 API used by the analyzer.
+- A C# project that references Dataverse SDK types when using Dataverse-specific rules.
+- For plug-in and workflow rules, classes implementing `Microsoft.Xrm.Sdk.IPlugin` or deriving from `System.Activities.Activity`, `CodeActivity` or `NativeActivity`.
+
+The analyzer assembly targets `netstandard2.0`, so it can be consumed by both modern .NET projects and legacy .NET Framework projects.
+
+## Install with `PackageReference`
+
+Add the package to the project that contains your plug-in, workflow or client code:
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Dataverse.Analyzers" Version="0.1.0" PrivateAssets="all" />
+</ItemGroup>
+```
+
+Or run:
+
+```powershell
+dotnet add package Dataverse.Analyzers
+```
+
+`PrivateAssets="all"` keeps the analyzer package from flowing to projects that reference your library. The package delivers its analyzer under `analyzers/dotnet/cs`.
+
+## Install in a legacy `packages.config` project
+
+Install `Dataverse.Analyzers` from the NuGet Package Manager in Visual Studio. The package contains `tools/install.ps1`, which registers the analyzer under `analyzers/dotnet/cs` with the project. The matching `tools/uninstall.ps1` removes the analyzer reference when the package is uninstalled.
+
+No other package installation step is needed for the analyzer to start reporting rules.
+
+## Check that the analyzer is running
+
+Build the project. Diagnostics appear in the Error List or build output with IDs in the `DV` series, for example:
+
+```text
+warning DV0001: Avoid ColumnSet(true); request only the columns you need
+error DV0101: Avoid assigning to plugin member 'state' during plugin execution
+```
+
+To make a rule fail the build in CI, raise its severity in [Configuration](configuration.md):
+
+```ini
+[*.cs]
+dotnet_diagnostic.DV0003.severity = error
+```
+
+If the project uses `TreatWarningsAsErrors`, warnings already fail the build. If you want only specific rules to fail, keep warnings enabled generally and promote individual rule IDs in `.editorconfig`.
+
+## Find the right rule
+
+The [rule reference](rules/index.md) lists every rule with its default severity and scope. Each rule page contains:
+
+- the code patterns the analyzer detects and representative examples;
+- why the pattern matters for Dataverse performance, reliability, security or maintainability;
+- preferred fixes and acceptable exceptions;
+- related rules and configuration guidance; and
+- links to Microsoft documentation and community blogs and videos.
+
+Start with the plug-in and workflow rules if your project is a Dataverse plug-in assembly:
+
+- [DV0101: IPlugin implementations must be stateless](rules/dv0101.md)
+- [DV0102: Avoid parallel execution in plugins and workflows](rules/dv0102.md)
+- [DV0103: Avoid batch requests in plugins and workflows](rules/dv0103.md)
+- [DV0110: Update plugin registrations need filtering attributes](rules/dv0110.md)
+
+Start with the client and query rules if your project is a .NET application or plugin that queries Dataverse:
+
+- [DV0001: Avoid retrieving all columns](rules/dv0001.md)
+- [DV0002: Prefer ServiceClient over CrmServiceClient](rules/dv0002.md)
+- [DV0003: Avoid secrets in connection strings](rules/dv0003.md)
+- [DV0005: Dispose ServiceClient instances](rules/dv0005.md)
+
+## What the analyzer does not do
+
+- It does not inspect your Dataverse environment, solution metadata or plugin registration records stored outside source code. Registration rules analyze `CrmPluginRegistration` attributes in source.
+- It does not change project files, add package references or generate configuration.
+- It is not a replacement for Microsoft's Dataverse best-practice reviews, solution checker, code review or runtime testing.
+- Rules are heuristic where source analysis cannot know the full runtime picture. Each rule page explains known limits and how to suppress a finding with a justification.
