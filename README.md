@@ -11,6 +11,9 @@ Recommended static analysis for Microsoft Dataverse projects, with a separate pa
 
 Both packages focus on practical performance, reliability, security and maintainability problems. Neither package modifies project configuration or injects files into your repository.
 
+> [!NOTE]
+> The packages are standalone and can be used in any Dataverse project without ALM4Dataverse. When `staticAnalysis.enforce = $true` is enabled, the ALM4Dataverse project automatically enforces that the recommended analyzers and ESLint preset are configured for each detected project. See [Recommended Static Analysis](https://alm4dataverse.github.io/stable/setup/static-analysis/).
+
 ## Documentation
 
 Full documentation is published on the ALM4Dataverse documentation site:

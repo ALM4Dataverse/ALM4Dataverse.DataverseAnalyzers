@@ -19,6 +19,9 @@ The package includes:
 
 It does not modify project files or inject configuration.
 
+> [!NOTE]
+> This preset is standalone and can be used in any JavaScript or TypeScript Dataverse project without ALM4Dataverse. When `staticAnalysis.enforce = $true` is enabled, the ALM4Dataverse project automatically enforces that the recommended ESLint preset is configured for detected npm projects. See [Recommended Static Analysis](https://alm4dataverse.github.io/stable/setup/static-analysis/).
+
 ## Requirements
 
 - Node.js 20.19 or newer

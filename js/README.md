@@ -12,6 +12,9 @@ The preset composes existing community and Microsoft configurations rather than 
   - `@alm4dataverse/no-unsafe-fetchxml`
   - `@alm4dataverse/no-unsafe-odata-query`
 
+> [!NOTE]
+> This preset is standalone and works in any Dataverse JavaScript or TypeScript project without ALM4Dataverse. When `staticAnalysis.enforce = $true` is enabled in an ALM4Dataverse-managed repository, the ALM4Dataverse project automatically enforces that the recommended ESLint preset is configured for detected npm projects. See [Recommended Static Analysis](https://alm4dataverse.github.io/stable/setup/static-analysis/).
+
 ## Install
 
 Requires Node.js 20.19 or newer and ESLint 10.

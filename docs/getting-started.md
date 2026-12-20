@@ -11,6 +11,9 @@ ALM4Dataverse.DataverseAnalyzers is a Roslyn analyzer package for C# projects th
 
 The NuGet package ID is `ALM4Dataverse.DataverseAnalyzers`.
 
+> [!NOTE]
+> These analyzers are standalone and can be used in any .NET Dataverse project without ALM4Dataverse. When `staticAnalysis.enforce = $true` is enabled, the ALM4Dataverse project automatically enforces that the recommended analyzers are used by detected projects. See [Recommended Static Analysis](https://alm4dataverse.github.io/stable/setup/static-analysis/).
+
 The package runs during compilation and in the IDE. It does not inject or edit project files, `.editorconfig` files or generated code.
 
 ## Requirements
