@@ -18,3 +18,20 @@ Because older package versions link to the same stable page, rule documentation 
 - Update `docs/rules/<rule-id>.md` for every analyzer behavior change in the same pull request, and keep the rule index and package README consistent with the current defaults.
 
 Package release documentation and upgrade notes describe breaking changes. Rule pages carry the per-rule details that older package users need when the stable page has moved ahead.
+
+## npm trusted publishing
+
+The npm package is published from `.github/workflows/publish-npm.yml` through GitHub Actions OIDC. The matching trusted publisher on npmjs.com must be configured as:
+
+- Provider: GitHub Actions
+- Organization or user: `ALM4Dataverse`
+- Repository: `ALM4Dataverse.DataverseAnalyzers`
+- Workflow filename: `publish-npm.yml`
+- Environment name: `npm`
+- Allowed actions: `npm publish` enabled (and `npm stage publish` if staged releases are also wanted)
+
+The workflow job runs in the `npm` GitHub environment with `id-token: write`, Node 24 and npm `11.21.3` (trusted publishing requires npm CLI 11.5.1 or later and Node 22.14.0 or later). No `NPM_TOKEN` secret is used.
+
+Because npm does not allow configuring a trusted publisher until the package exists on the registry, the first `@alm4dataverse/dataverse-analyzers` version must be published manually by an owner with 2FA after `npm login` and `npm publish --access public` in `js/`. Configure the trusted publisher immediately afterwards and complete a trusted-publishing release within 48 hours, otherwise the configuration expires. After trusted publishing is working, set package Publishing access to require two-factor authentication and disallow traditional tokens.
+
+Cleanup of package.json `repository.url` must stay in sync with the GitHub repository URL, and the workflow filename, repository and environment above must match npm's trusted publisher configuration exactly (they are case-sensitive).
