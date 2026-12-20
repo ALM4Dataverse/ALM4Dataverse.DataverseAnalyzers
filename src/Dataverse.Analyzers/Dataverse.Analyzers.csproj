@@ -8,7 +8,7 @@
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <IsPackable>true</IsPackable>
-    <PackageId>Dataverse.Analyzers</PackageId>
+    <PackageId>ALM4Dataverse.DataverseAnalyzers</PackageId>
     <Version>0.1.0</Version>
     <Authors>Rob Wood</Authors>
     <Description>Roslyn analyzers for Dataverse plugins, workflows and Microsoft.PowerPlatform.Dataverse.Client consumers.</Description>

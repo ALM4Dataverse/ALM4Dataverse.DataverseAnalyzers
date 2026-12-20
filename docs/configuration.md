@@ -1,11 +1,11 @@
 ---
 title: "Configuration"
-description: "Configure Dataverse.Analyzers rule severities, categories and suppressions in .editorconfig, project files and source code."
+description: "Configure ALM4Dataverse.DataverseAnalyzers rule severities, categories and suppressions in .editorconfig, project files and source code."
 ---
 
 # Configuration
 
-Dataverse.Analyzers uses standard Roslyn analyzer configuration. You can set severities per rule or per category in `.editorconfig`, suppress individual findings in source, and choose which rules are active for different projects.
+ALM4Dataverse.DataverseAnalyzers uses standard Roslyn analyzer configuration. You can set severities per rule or per category in `.editorconfig`, suppress individual findings in source, and choose which rules are active for different projects.
 
 ## Set rule severity in `.editorconfig`
 
@@ -67,7 +67,7 @@ Using an attribute on a type or member:
 using System.Diagnostics.CodeAnalysis;
 
 [SuppressMessage(
-    "Dataverse.Analyzers",
+    "Dataverse.Performance",
     "DV0107",
     Justification = "The base workflow guards recursion before this Execute method runs.")]
 public sealed class AccountPostUpdate : IPlugin

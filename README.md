@@ -1,14 +1,16 @@
-# Dataverse.Analyzers
+# ALM4Dataverse.DataverseAnalyzers
 
 Roslyn analyzers for Microsoft Dataverse plug-ins, custom workflow activities and .NET applications that use the Dataverse SDK, including the modern `Microsoft.PowerPlatform.Dataverse.Client` (`ServiceClient`) package.
 
 The package focuses on practical rules that catch performance, reliability, security and maintainability problems in Dataverse code. It does not modify project configuration or inject files into your repository.
 
+The NuGet package ID is `ALM4Dataverse.DataverseAnalyzers`.
+
 ## Documentation
 
 Full documentation is published on the ALM4Dataverse documentation site:
 
-- [Dataverse.Analyzers documentation](https://alm4dataverse.github.io/dataverse-analyzers/stable/)
+- [ALM4Dataverse.DataverseAnalyzers documentation](https://alm4dataverse.github.io/dataverse-analyzers/stable/)
 - [All rules](https://alm4dataverse.github.io/dataverse-analyzers/stable/rules/)
 - [Getting started](https://alm4dataverse.github.io/dataverse-analyzers/stable/getting-started/)
 - [Configuration](https://alm4dataverse.github.io/dataverse-analyzers/stable/configuration/)
@@ -21,21 +23,21 @@ Every rule has its own page with examples, fix guidance, related rules and links
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Dataverse.Analyzers" Version="0.1.0" PrivateAssets="all" />
+  <PackageReference Include="ALM4Dataverse.DataverseAnalyzers" Version="0.1.0" PrivateAssets="all" />
 </ItemGroup>
 ```
 
 Or add it from the command line:
 
 ```powershell
-dotnet add package Dataverse.Analyzers
+dotnet add package ALM4Dataverse.DataverseAnalyzers
 ```
 
 Use `PrivateAssets="all"` so the analyzer package is not exposed as a transitive dependency to consumers of your project. The package places the analyzer under `analyzers/dotnet/cs`.
 
 ### Legacy .NET Framework projects (`packages.config`)
 
-Install `Dataverse.Analyzers` with the NuGet Package Manager. The package includes `tools/install.ps1`, which adds the analyzer from `analyzers/dotnet/cs` to the project's analyzer references. Uninstalling the package removes it through `tools/uninstall.ps1`.
+Install `ALM4Dataverse.DataverseAnalyzers` with the NuGet Package Manager. The package includes `tools/install.ps1`, which adds the analyzer from `analyzers/dotnet/cs` to the project's analyzer references. Uninstalling the package removes it through `tools/uninstall.ps1`.
 
 For compiling legacy projects, use Visual Studio 2022 17.8 or newer, or the .NET SDK 8 or newer. The analyzer targets `netstandard2.0` and references `Microsoft.CodeAnalysis.CSharp` 4.8.0.
 
