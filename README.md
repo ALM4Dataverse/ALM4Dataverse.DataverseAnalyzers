@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/ALM4Dataverse/ALM4Dataverse.DataverseAnalyzers/main/logo.svg" alt="ALM4Dataverse.DataverseAnalyzers" width="420">
+
 # ALM4Dataverse.DataverseAnalyzers
 
 Roslyn analyzers for Microsoft Dataverse plug-ins, custom workflow activities and .NET applications that use the Dataverse SDK, including the modern `Microsoft.PowerPlatform.Dataverse.Client` (`ServiceClient`) package.
