@@ -2,11 +2,12 @@
 
 # ALM4Dataverse.DataverseAnalyzers
 
-Roslyn analyzers for Microsoft Dataverse plug-ins, custom workflow activities and .NET applications that use the Dataverse SDK, including the modern `Microsoft.PowerPlatform.Dataverse.Client` (`ServiceClient`) package.
+Roslyn analyzers for Microsoft Dataverse plug-ins, custom workflow activities and .NET applications that use the Dataverse SDK, including the modern `Microsoft.PowerPlatform.Dataverse.Client` (`ServiceClient`) package, plus an ESLint preset for Dataverse JavaScript, TypeScript and React projects.
 
-The package focuses on practical rules that catch performance, reliability, security and maintainability problems in Dataverse code. It does not modify project configuration or inject files into your repository.
+The packages focus on practical rules that catch performance, reliability, security and maintainability problems in Dataverse code. They do not modify project configuration or inject files into your repository.
 
-The NuGet package ID is `ALM4Dataverse.DataverseAnalyzers`.
+- NuGet package ID: `ALM4Dataverse.DataverseAnalyzers`
+- npm package: `@alm4dataverse/dataverse-analyzers`
 
 ## Documentation
 
@@ -15,6 +16,7 @@ Full documentation is published on the ALM4Dataverse documentation site:
 - [ALM4Dataverse.DataverseAnalyzers documentation](https://alm4dataverse.github.io/dataverse-analyzers/stable/)
 - [All rules](https://alm4dataverse.github.io/dataverse-analyzers/stable/rules/)
 - [Getting started](https://alm4dataverse.github.io/dataverse-analyzers/stable/getting-started/)
+- [JavaScript and TypeScript](https://alm4dataverse.github.io/dataverse-analyzers/stable/javascript/)
 - [Configuration](https://alm4dataverse.github.io/dataverse-analyzers/stable/configuration/)
 
 Every rule has its own page with examples, fix guidance, related rules and links to Microsoft documentation and community blogs and videos.
@@ -43,7 +45,39 @@ Install `ALM4Dataverse.DataverseAnalyzers` with the NuGet Package Manager. The p
 
 For compiling legacy projects, use Visual Studio 2022 17.8 or newer, or the .NET SDK 8 or newer. The analyzer targets `netstandard2.0` and references `Microsoft.CodeAnalysis.CSharp` 4.8.0.
 
-## Rules
+## JavaScript and TypeScript (ESLint)
+
+The npm package `@alm4dataverse/dataverse-analyzers` is a thin flat-config preset that composes existing configurations and plugins rather than reimplementing them:
+
+- `@eslint/js` recommended rules
+- `typescript-eslint` recommended rules
+- `eslint-plugin-react-hooks` recommended rules
+- `@microsoft/eslint-plugin-power-apps` Power Apps checker rules
+- ALM4Dataverse `@alm4dataverse/no-unsafe-fetchxml` and `@alm4dataverse/no-unsafe-odata-query` rules
+
+Requires Node.js 20.19 or newer, ESLint 10 and TypeScript 5.9 or newer.
+
+```powershell
+npm install --save-dev eslint typescript @alm4dataverse/dataverse-analyzers
+```
+
+```javascript
+// eslint.config.mjs
+import dataverse from '@alm4dataverse/dataverse-analyzers'
+
+export default [
+    ...dataverse,
+    {
+        rules: {
+            // Optional project-specific overrides go after the recommended preset.
+        },
+    },
+]
+```
+
+See the [JavaScript and TypeScript guide](https://alm4dataverse.github.io/dataverse-analyzers/stable/javascript/) for sanitizer options and overrides.
+
+## Roslyn rules
 
 | Rule | Title | Default severity | Applies to |
 | --- | --- | --- | --- |
@@ -94,6 +128,7 @@ See the [configuration guide](https://alm4dataverse.github.io/dataverse-analyzer
 - Does not download or inspect Dataverse metadata; rules operate on source and semantic symbols only.
 - Does not add, change or generate repository configuration files.
 - Plug-in and workflow rules activate only for classes implementing `Microsoft.Xrm.Sdk.IPlugin` or workflow activity classes derived from `System.Activities.Activity`, `CodeActivity` or `NativeActivity`.
+- The JavaScript/TypeScript preset requires Node.js 20.19 or newer and applies to `js`, `mjs`, `cjs`, `jsx`, `ts` and `tsx` files without modifying repository configuration.
 
 ## Building and testing
 
@@ -103,6 +138,14 @@ Run these commands from the repository root with the .NET SDK installed:
 dotnet build Dataverse.Analyzers.sln
 dotnet test Dataverse.Analyzers.sln
 dotnet pack src/Dataverse.Analyzers/Dataverse.Analyzers.csproj -c Release -o artifacts
+```
+
+Run the JavaScript preset tests with Node.js 20.19 or newer:
+
+```powershell
+npm --prefix js ci
+npm --prefix js test
+npm --prefix js pack --dry-run
 ```
 
 The documentation pages live under `docs/`. The test suite verifies that every diagnostic has a documentation page, that every help link points to the versioned documentation site, and that every rule page links to both Microsoft documentation and community resources.

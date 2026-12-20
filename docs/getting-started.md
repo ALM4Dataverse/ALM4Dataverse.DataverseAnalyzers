@@ -7,7 +7,7 @@ description: "Install ALM4Dataverse.DataverseAnalyzers in SDK-style and legacy .
 
 # Getting started
 
-ALM4Dataverse.DataverseAnalyzers is a Roslyn analyzer package for C# projects that extend or integrate with Microsoft Dataverse. It combines rules for plug-ins and custom workflow activities with rules for .NET applications that use the Dataverse SDK and `Microsoft.PowerPlatform.Dataverse.Client` (`ServiceClient`).
+ALM4Dataverse.DataverseAnalyzers is a Roslyn analyzer package for C# projects that extend or integrate with Microsoft Dataverse. It combines rules for plug-ins and custom workflow activities with rules for .NET applications that use the Dataverse SDK and `Microsoft.PowerPlatform.Dataverse.Client` (`ServiceClient`). For JavaScript, TypeScript and React projects, use the companion [ESLint preset](javascript.md).
 
 The NuGet package ID is `ALM4Dataverse.DataverseAnalyzers`.
 
