@@ -1,11 +1,13 @@
 ---
-title: "Rules"
-description: "Browse every ALM4Dataverse.DataverseAnalyzers rule by ID, default severity and scope, with links to detailed explanations and community sources."
+title: "Roslyn rules"
+description: "Browse every C# and .NET Roslyn rule in ALM4Dataverse.DataverseAnalyzers by ID, default severity and scope, with links to detailed explanations and community sources."
 ---
 
-# Rules
+# Roslyn rules
 
-Every diagnostic in ALM4Dataverse.DataverseAnalyzers has a dedicated page with examples, fix guidance, configuration notes, related rules and external sources. Help links on diagnostics open the matching page on the versioned documentation site.
+Every diagnostic in the C# and .NET package has a dedicated page with examples, fix guidance, configuration notes, related rules and external sources. Help links on diagnostics open the matching page on the versioned documentation site.
+
+For the JavaScript and TypeScript preset rules, see [JavaScript rules and options](../javascript-rules.md).
 
 ## Client and query rules
 

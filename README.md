@@ -2,28 +2,31 @@
 
 # ALM4Dataverse.DataverseAnalyzers
 
-Roslyn analyzers for Microsoft Dataverse plug-ins, custom workflow activities and .NET applications that use the Dataverse SDK, including the modern `Microsoft.PowerPlatform.Dataverse.Client` (`ServiceClient`) package, plus an ESLint preset for Dataverse JavaScript, TypeScript and React projects.
+Recommended static analysis for Microsoft Dataverse projects, with a separate package for each ecosystem:
 
-The packages focus on practical rules that catch performance, reliability, security and maintainability problems in Dataverse code. They do not modify project configuration or inject files into your repository.
+| Ecosystem | Package | Registry | Use for |
+| --- | --- | --- | --- |
+| C# and .NET | [`ALM4Dataverse.DataverseAnalyzers`](https://alm4dataverse.github.io/dataverse-analyzers/stable/getting-started/) | NuGet | Plug-ins, custom workflow activities and .NET client applications that use the Dataverse SDK or `ServiceClient` |
+| JavaScript, TypeScript and React | [`@alm4dataverse/dataverse-analyzers`](https://alm4dataverse.github.io/dataverse-analyzers/stable/javascript/) | npm | Web resources, PCF components, Power Apps code and other Dataverse JavaScript or TypeScript projects |
 
-- NuGet package ID: `ALM4Dataverse.DataverseAnalyzers`
-- npm package: `@alm4dataverse/dataverse-analyzers`
+Both packages focus on practical performance, reliability, security and maintainability problems. Neither package modifies project configuration or injects files into your repository.
 
 ## Documentation
 
 Full documentation is published on the ALM4Dataverse documentation site:
 
-- [ALM4Dataverse.DataverseAnalyzers documentation](https://alm4dataverse.github.io/dataverse-analyzers/stable/)
-- [All rules](https://alm4dataverse.github.io/dataverse-analyzers/stable/rules/)
-- [Getting started](https://alm4dataverse.github.io/dataverse-analyzers/stable/getting-started/)
-- [JavaScript and TypeScript](https://alm4dataverse.github.io/dataverse-analyzers/stable/javascript/)
-- [Configuration](https://alm4dataverse.github.io/dataverse-analyzers/stable/configuration/)
+- [Documentation home](https://alm4dataverse.github.io/dataverse-analyzers/stable/)
+- [C# and .NET analyzers](https://alm4dataverse.github.io/dataverse-analyzers/stable/getting-started/)
+- [Roslyn rule reference](https://alm4dataverse.github.io/dataverse-analyzers/stable/rules/)
+- [C# and .NET configuration](https://alm4dataverse.github.io/dataverse-analyzers/stable/configuration/)
+- [JavaScript and TypeScript ESLint preset](https://alm4dataverse.github.io/dataverse-analyzers/stable/javascript/)
+- [JavaScript rule reference](https://alm4dataverse.github.io/dataverse-analyzers/stable/javascript-rules/)
 
-Every rule has its own page with examples, fix guidance, related rules and links to Microsoft documentation and community blogs and videos.
+## C# and .NET analyzers (Roslyn)
 
-## Installation
+The NuGet package `ALM4Dataverse.DataverseAnalyzers` contains Roslyn analyzers for Dataverse plug-ins, workflow activities and .NET clients using `Microsoft.Xrm.Sdk` or `Microsoft.PowerPlatform.Dataverse.Client` (`ServiceClient`).
 
-### SDK-style projects (`PackageReference`)
+### Install in SDK-style projects
 
 ```xml
 <ItemGroup>
@@ -37,47 +40,15 @@ Or add it from the command line:
 dotnet add package ALM4Dataverse.DataverseAnalyzers
 ```
 
-Use `PrivateAssets="all"` so the analyzer package is not exposed as a transitive dependency to consumers of your project. The package places the analyzer under `analyzers/dotnet/cs`.
+Use `PrivateAssets="all"` so the analyzer package is not exposed as a transitive dependency to consumers of your project.
 
-### Legacy .NET Framework projects (`packages.config`)
+### Install in legacy .NET Framework projects
 
 Install `ALM4Dataverse.DataverseAnalyzers` with the NuGet Package Manager. The package includes `tools/install.ps1`, which adds the analyzer from `analyzers/dotnet/cs` to the project's analyzer references. Uninstalling the package removes it through `tools/uninstall.ps1`.
 
 For compiling legacy projects, use Visual Studio 2022 17.8 or newer, or the .NET SDK 8 or newer. The analyzer targets `netstandard2.0` and references `Microsoft.CodeAnalysis.CSharp` 4.8.0.
 
-## JavaScript and TypeScript (ESLint)
-
-The npm package `@alm4dataverse/dataverse-analyzers` is a thin flat-config preset that composes existing configurations and plugins rather than reimplementing them:
-
-- `@eslint/js` recommended rules
-- `typescript-eslint` recommended rules
-- `eslint-plugin-react-hooks` recommended rules
-- `@microsoft/eslint-plugin-power-apps` Power Apps checker rules
-- ALM4Dataverse `@alm4dataverse/no-unsafe-fetchxml` and `@alm4dataverse/no-unsafe-odata-query` rules
-
-Requires Node.js 20.19 or newer, ESLint 10 and TypeScript 5.9 or newer.
-
-```powershell
-npm install --save-dev eslint typescript @alm4dataverse/dataverse-analyzers
-```
-
-```javascript
-// eslint.config.mjs
-import dataverse from '@alm4dataverse/dataverse-analyzers'
-
-export default [
-    ...dataverse,
-    {
-        rules: {
-            // Optional project-specific overrides go after the recommended preset.
-        },
-    },
-]
-```
-
-See the [JavaScript and TypeScript guide](https://alm4dataverse.github.io/dataverse-analyzers/stable/javascript/) for sanitizer options and overrides.
-
-## Roslyn rules
+### Roslyn rules
 
 | Rule | Title | Default severity | Applies to |
 | --- | --- | --- | --- |
@@ -101,7 +72,9 @@ See the [JavaScript and TypeScript guide](https://alm4dataverse.github.io/datave
 | [DV0111](https://alm4dataverse.github.io/dataverse-analyzers/v0.1.0/rules/dv0111/) | Avoid plugin registration on Retrieve and RetrieveMultiple | Warning | Plug-in registration attributes |
 | [DV0112](https://alm4dataverse.github.io/dataverse-analyzers/v0.1.0/rules/dv0112/) | Avoid blocking async calls in plugins and workflows | Warning | Plug-ins and workflows |
 
-## Configuration
+Each rule page contains examples, fixes, related rules and links to Microsoft documentation plus community blogs and videos.
+
+### Roslyn configuration
 
 Each rule can be configured in `.editorconfig`:
 
@@ -121,18 +94,78 @@ dotnet_analyzer_diagnostic.category-Dataverse.Performance.severity = warning
 
 See the [configuration guide](https://alm4dataverse.github.io/dataverse-analyzers/stable/configuration/) for suppression examples and guidance.
 
-## Scope and compatibility
+### Roslyn scope and compatibility
 
 - Supports C# projects using the Dataverse SDK (`Microsoft.Xrm.Sdk`) and `Microsoft.PowerPlatform.Dataverse.Client`.
 - Works with SDK-style projects and legacy .NET Framework projects using `packages.config`.
 - Does not download or inspect Dataverse metadata; rules operate on source and semantic symbols only.
-- Does not add, change or generate repository configuration files.
 - Plug-in and workflow rules activate only for classes implementing `Microsoft.Xrm.Sdk.IPlugin` or workflow activity classes derived from `System.Activities.Activity`, `CodeActivity` or `NativeActivity`.
-- The JavaScript/TypeScript preset requires Node.js 20.19 or newer and applies to `js`, `mjs`, `cjs`, `jsx`, `ts` and `tsx` files without modifying repository configuration.
+
+## JavaScript and TypeScript (ESLint)
+
+The npm package `@alm4dataverse/dataverse-analyzers` is a thin ESLint flat-config preset that composes existing configurations and plugins rather than reimplementing them:
+
+- `@eslint/js` recommended rules
+- `typescript-eslint` recommended rules
+- `eslint-plugin-react-hooks` recommended rules
+- `@microsoft/eslint-plugin-power-apps` Power Apps checker rules
+- ALM4Dataverse `@alm4dataverse/no-unsafe-fetchxml` and `@alm4dataverse/no-unsafe-odata-query` rules
+
+### Install
+
+Requires Node.js 20.19 or newer, ESLint 10 and TypeScript 5.9 or newer.
+
+```powershell
+npm install --save-dev eslint typescript @alm4dataverse/dataverse-analyzers
+```
+
+Add a lint script to `package.json`:
+
+```json
+{
+  "scripts": {
+    "lint": "eslint ."
+  }
+}
+```
+
+### Configure ESLint
+
+```javascript
+// eslint.config.mjs
+import dataverse from '@alm4dataverse/dataverse-analyzers'
+
+export default [
+    ...dataverse,
+    {
+        rules: {
+            // Optional project-specific overrides go after the recommended preset.
+        },
+    },
+]
+```
+
+### JavaScript rules
+
+The preset includes two custom Dataverse rules alongside the composed rules:
+
+- `@alm4dataverse/no-unsafe-fetchxml` - flags unescaped dynamic values in FetchXML strings.
+- `@alm4dataverse/no-unsafe-odata-query` - flags unescaped dynamic values in OData queries and API URLs.
+
+Default FetchXML sanitizers are `escapeFetchXml`, `escapeFetchXmlValue`, `escapeXml` and `encodeXml`. Default OData sanitizers are `escapeOData`, `escapeODataString`, `escapeODataValue` and `encodeOData`. Numeric and boolean coercions are accepted as safe. An explicit `sanitizers` list replaces the defaults for that rule, so include any default names your project still uses. Configure project-specific helper names after spreading the preset; see the [JavaScript rule reference](https://alm4dataverse.github.io/dataverse-analyzers/stable/javascript-rules/).
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/Dataverse.Analyzers` | C# Roslyn analyzer project |
+| `tests/Dataverse.Analyzers.Tests` | Roslyn analyzer and documentation tests |
+| `js` | `@alm4dataverse/dataverse-analyzers` ESLint preset package |
+| `docs` | Source for the published C# and JavaScript documentation |
 
 ## Building and testing
 
-Run these commands from the repository root with the .NET SDK installed:
+Run the .NET checks from the repository root with the .NET SDK installed:
 
 ```powershell
 dotnet build Dataverse.Analyzers.sln
@@ -140,7 +173,7 @@ dotnet test Dataverse.Analyzers.sln
 dotnet pack src/Dataverse.Analyzers/Dataverse.Analyzers.csproj -c Release -o artifacts
 ```
 
-Run the JavaScript preset tests with Node.js 20.19 or newer:
+Run the JavaScript preset checks with Node.js 20.19 or newer:
 
 ```powershell
 npm --prefix js ci
@@ -148,11 +181,9 @@ npm --prefix js test
 npm --prefix js pack --dry-run
 ```
 
-The documentation pages live under `docs/`. The test suite verifies that every diagnostic has a documentation page, that every help link points to the versioned documentation site, and that every rule page links to both Microsoft documentation and community resources.
-
 ## Contributing
 
-Rule pages must explain what the analyzer detects, why it matters, how to fix it, related rules and verified sources. Include at least one Microsoft Learn reference and at least one community blog, video or project for each rule. Use reserved example values and never include real tenant, environment or user identifiers.
+Roslyn rule pages must explain what the analyzer detects, why it matters, how to fix it, related rules and verified sources. Include at least one Microsoft Learn reference and at least one community blog, video or project for each rule. Use reserved example values and never include real tenant, environment or user identifiers.
 
 ## License
 

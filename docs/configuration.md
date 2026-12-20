@@ -1,11 +1,11 @@
 ---
-title: "Configuration"
+title: "C# and .NET configuration"
 description: "Configure ALM4Dataverse.DataverseAnalyzers rule severities, categories and suppressions in .editorconfig, project files and source code."
 ---
 
-# Configuration
+# C# and .NET configuration
 
-ALM4Dataverse.DataverseAnalyzers uses standard Roslyn analyzer configuration. You can set severities per rule or per category in `.editorconfig`, suppress individual findings in source, and choose which rules are active for different projects.
+ALM4Dataverse.DataverseAnalyzers uses standard Roslyn analyzer configuration. You can set severities per rule or per category in `.editorconfig`, suppress individual findings in source, and choose which rules are active for different projects. For ESLint rule configuration, see [JavaScript rules and options](javascript-rules.md).
 
 ## Set rule severity in `.editorconfig`
 
