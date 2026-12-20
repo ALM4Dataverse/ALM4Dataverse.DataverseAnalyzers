@@ -24,3 +24,19 @@ DV0109 | Dataverse.Performance | Warning | Disable HTTP keep-alive in plugins an
 DV0110 | Dataverse.Performance | Warning | Update plugin registrations need filtering attributes
 DV0111 | Dataverse.Performance | Warning | Avoid plugin registration on Retrieve and RetrieveMultiple
 DV0112 | Dataverse.Reliability | Warning | Avoid blocking async calls in plugins and workflows
+DV0008 | Dataverse.Performance | Warning | Avoid Dataverse queries inside loops
+DV0009 | Dataverse.Performance | Warning | Avoid leading wildcard filters
+DV0010 | Dataverse.Security | Warning | Avoid dynamic FetchXML or OData queries
+DV0011 | Dataverse.Reliability | Warning | Check nullable attribute values before dereference
+DV0012 | Dataverse.Design | Warning | Avoid hard-coded GUIDs
+DV0013 | Dataverse.Design | Warning | Avoid deprecated update message requests
+DV0014 | Dataverse.Design | Warning | Only update changed attributes
+DV0015 | Dataverse.Performance | Warning | Configure paging and Distinct consistently
+DV0113 | Dataverse.Reliability | Error | Avoid AppDomain event subscriptions in plugins
+DV0114 | Dataverse.Performance | Warning | Plugin entity images must select explicit columns
+DV0115 | Dataverse.Reliability | Warning | Do not swallow exceptions in plugins
+DV0116 | Dataverse.Usage | Info | Use ITracingService in plugins
+DV0117 | Dataverse.Security | Warning | Avoid SYSTEM service context by default
+DV0118 | Dataverse.Performance | Warning | Avoid updating the triggering record in plugins
+DV0119 | Dataverse.Performance | Info | Avoid retrieving the triggering record instead of using images
+DV0120 | Dataverse.Reliability | Warning | Avoid calling Dataverse Web API from plugins

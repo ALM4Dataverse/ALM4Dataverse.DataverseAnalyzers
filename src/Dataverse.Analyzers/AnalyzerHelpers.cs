@@ -14,7 +14,15 @@ internal static class AnalyzerHelpers
     public const string IPluginType = "Microsoft.Xrm.Sdk.IPlugin";
     public const string ServiceClientType = "Microsoft.PowerPlatform.Dataverse.Client.ServiceClient";
     public const string CrmServiceClientType = "Microsoft.Xrm.Tooling.Connector.CrmServiceClient";
+    public const string OrganizationServiceProxyType = "Microsoft.Xrm.Sdk.Client.OrganizationServiceProxy";
+    public const string IOrganizationServiceType = "Microsoft.Xrm.Sdk.IOrganizationService";
+    public const string IOrganizationServiceFactoryType = "Microsoft.Xrm.Sdk.IOrganizationServiceFactory";
+    public const string IPluginExecutionContextType = "Microsoft.Xrm.Sdk.IPluginExecutionContext";
+    public const string ITracingServiceType = "Microsoft.Xrm.Sdk.ITracingService";
     public const string InvalidPluginExecutionExceptionType = "Microsoft.Xrm.Sdk.InvalidPluginExecutionException";
+    public const string EntityType = "Microsoft.Xrm.Sdk.Entity";
+    public const string EntityReferenceType = "Microsoft.Xrm.Sdk.EntityReference";
+    public const string AppDomainType = "System.AppDomain";
 
     private static readonly string[] WorkflowBaseTypes =
     {
@@ -59,6 +67,235 @@ internal static class AnalyzerHelpers
     {
         return classSymbol is not null &&
                classSymbol.AllInterfaces.Any(interfaceSymbol => interfaceSymbol.ToDisplayString() == IPluginType);
+    }
+
+    public static bool ImplementsInterface(ITypeSymbol? type, string fullName)
+    {
+        if (type is null)
+        {
+            return false;
+        }
+
+        if (type.ToDisplayString() == fullName)
+        {
+            return true;
+        }
+
+        return type.AllInterfaces.Any(interfaceSymbol => interfaceSymbol.ToDisplayString() == fullName);
+    }
+
+    public static bool IsOrganizationServiceType(ITypeSymbol? type)
+    {
+        return ImplementsInterface(type, IOrganizationServiceType);
+    }
+
+    public static bool IsBooleanTrue(ExpressionSyntax expression, SemanticModel semanticModel, CancellationToken cancellationToken)
+    {
+        var constant = semanticModel.GetConstantValue(expression, cancellationToken);
+        return constant.HasValue && constant.Value is bool value && value;
+    }
+
+    public static bool IsNullExpression(ExpressionSyntax expression, SemanticModel semanticModel, CancellationToken cancellationToken)
+    {
+        ExpressionSyntax current = expression;
+        while (current is ParenthesizedExpressionSyntax parenthesized)
+        {
+            current = parenthesized.Expression;
+        }
+
+        if (current is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.NullLiteralExpression))
+        {
+            return true;
+        }
+
+        if (current is DefaultExpressionSyntax)
+        {
+            return true;
+        }
+
+        if (current is CastExpressionSyntax cast)
+        {
+            return IsNullExpression(cast.Expression, semanticModel, cancellationToken);
+        }
+
+        var constant = semanticModel.GetConstantValue(current, cancellationToken);
+        return constant.HasValue && constant.Value is null;
+    }
+
+    public static IMethodSymbol? GetMethodSymbol(InvocationExpressionSyntax invocation, SemanticModel semanticModel, CancellationToken cancellationToken)
+    {
+        return semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol as IMethodSymbol;
+    }
+
+    public static bool IsOrganizationServiceInvocation(
+        InvocationExpressionSyntax invocation,
+        SemanticModel semanticModel,
+        CancellationToken cancellationToken,
+        params string[] methodNames)
+    {
+        var method = GetMethodSymbol(invocation, semanticModel, cancellationToken);
+        if (method is null || !methodNames.Contains(method.Name, StringComparer.Ordinal))
+        {
+            return false;
+        }
+
+        var receiverType = method.ContainingType;
+        if (method.IsStatic)
+        {
+            return false;
+        }
+
+        return IsOrganizationServiceType(receiverType);
+    }
+
+    public static bool IsInsideLoop(SyntaxNode node)
+    {
+        return node.Ancestors().Any(ancestor =>
+            ancestor is ForStatementSyntax ||
+            ancestor is ForEachStatementSyntax ||
+            ancestor is ForEachVariableStatementSyntax ||
+            ancestor is WhileStatementSyntax ||
+            ancestor is DoStatementSyntax);
+    }
+
+    public static bool IsLoopPaginationRelated(SyntaxNode node)
+    {
+        foreach (var ancestor in node.Ancestors())
+        {
+            if (ancestor is not (ForStatementSyntax or ForEachStatementSyntax or ForEachVariableStatementSyntax or WhileStatementSyntax or DoStatementSyntax))
+            {
+                continue;
+            }
+
+            foreach (var token in ancestor.DescendantTokens())
+            {
+                if (token.IsKind(SyntaxKind.IdentifierToken))
+                {
+                    switch (token.ValueText)
+                    {
+                        case "PageInfo":
+                        case "PagingCookie":
+                        case "PageNumber":
+                        case "nextLink":
+                        case "fetchXmlPagingCookie":
+                            return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        return false;
+    }
+
+    private static readonly HashSet<string> IterationMethods = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "ForEach",
+        "Select",
+        "SelectMany",
+        "Where",
+        "Any",
+        "All",
+        "Count",
+        "LongCount",
+        "First",
+        "FirstOrDefault",
+        "Single",
+        "SingleOrDefault",
+        "Last",
+        "LastOrDefault",
+        "Sum",
+        "Average",
+        "Min",
+        "Max",
+        "Aggregate",
+        "GroupBy",
+        "OrderBy",
+        "OrderByDescending",
+        "ThenBy",
+        "ThenByDescending",
+        "Exists",
+        "Find",
+        "FindAll",
+        "RemoveAll",
+        "TrueForAll",
+    };
+
+    public static bool IsInsideIterationLambda(SyntaxNode node)
+    {
+        foreach (var ancestor in node.Ancestors())
+        {
+            if (ancestor is AnonymousFunctionExpressionSyntax)
+            {
+                var current = ancestor.Parent;
+                while (current is ParenthesizedExpressionSyntax or ArgumentSyntax)
+                {
+                    current = current.Parent;
+                }
+
+                if (current is ArgumentListSyntax argumentList &&
+                    argumentList.Parent is InvocationExpressionSyntax invocation)
+                {
+                    var name = GetInvokedMethodName(invocation);
+                    if (name is not null && IterationMethods.Contains(name))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            if (ancestor is MemberDeclarationSyntax)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private static string? GetInvokedMethodName(InvocationExpressionSyntax invocation)
+    {
+        switch (invocation.Expression)
+        {
+            case IdentifierNameSyntax identifier:
+                return identifier.Identifier.ValueText;
+            case MemberAccessExpressionSyntax memberAccess:
+                return memberAccess.Name.Identifier.ValueText;
+            case MemberBindingExpressionSyntax memberBinding:
+                return memberBinding.Name.Identifier.ValueText;
+            default:
+                return null;
+        }
+    }
+
+    public static bool IsInTestFile(SyntaxTree syntaxTree)
+    {
+        var path = syntaxTree.FilePath;
+        if (string.IsNullOrEmpty(path))
+        {
+            return false;
+        }
+
+        var normalized = path.Replace('\\', '/');
+        return normalized.IndexOf("/tests/", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               normalized.IndexOf("/test/", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               normalized.IndexOf(".tests.cs", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               normalized.IndexOf("tests.cs", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    public static string? TryGetAnalyzerConfigValue(SyntaxNodeAnalysisContext context, string key)
+    {
+        var options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(context.Node.SyntaxTree);
+        return options.TryGetValue(key, out var value) ? value : null;
+    }
+
+    public static string? TryGetAnalyzerConfigValue(OperationAnalysisContext context, string key)
+    {
+        var options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(context.Operation.Syntax.SyntaxTree);
+        return options.TryGetValue(key, out var value) ? value : null;
     }
 
     public static bool IsWorkflowClass(INamedTypeSymbol? classSymbol)

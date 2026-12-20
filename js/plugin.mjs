@@ -1,17 +1,154 @@
 /**
- * ESLint rules for Dataverse query construction in ALM4Dataverse recommended static analysis.
+ * ESLint rules for Dataverse client scripting and query construction in
+ * ALM4Dataverse recommended static analysis.
  *
- * These rules target string construction rather than ESLint's full data-flow graph.
- * Power Platform scripts usually assemble FetchXML and OData literals with template
- * strings or concatenation, so reporting dynamic values in those literals gives fast
- * feedback in editors and CI without type-aware analysis.
+ * Query-string rules target string construction rather than ESLint's full
+ * data-flow graph because Power Platform scripts usually assemble FetchXML and
+ * OData literals with template strings or concatenation. The remaining rules
+ * analyse local syntax patterns for client calls, form null guards and
+ * environment-specific identifiers.
  */
 
 const FETCHXML_MARKERS = /(?:<fetch[\s>]|<\/fetch\s*>|\?fetchxml=|<entity[\s>]|<attribute[\s>]|<condition[\s>]|<filter[\s>]|<link-entity[\s>])/i;
 const ODATA_MARKERS = /(?:\$filter\b|\$orderby\b|\$select\b|\$expand\b|\$apply\b|\$top\b|\/_api\/|\/api\/data\/)/i;
 const NUMERIC_COERCIONS = new Set(['Boolean', 'Number', 'parseFloat', 'parseInt']);
+const XRM_WEBAPI_METHODS = new Set([
+    'retrieveRecord',
+    'retrieveMultipleRecords',
+    'createRecord',
+    'updateRecord',
+    'deleteRecord',
+    'execute',
+    'executeMultiple',
+]);
+const ITERATION_CALLBACK_METHODS = new Set([
+    'forEach',
+    'map',
+    'filter',
+    'reduce',
+    'reduceRight',
+    'some',
+    'every',
+    'find',
+    'findIndex',
+    'flatMap',
+    'sort',
+]);
+const FORM_CONTEXT_METHODS = new Set(['getAttribute', 'getControl']);
+const GUID_PATTERN = /^\{?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}?$/i;
 
-/** @type {(kind: 'fetchxml' | 'odata') => import('eslint').Rule.RuleModule} */
+/** @param {any} node */
+function unwrapExpression(node) {
+    let current = node;
+    while (
+        current &&
+        (current.type === 'ChainExpression' ||
+            current.type === 'TSAsExpression' ||
+            current.type === 'TSTypeAssertion' ||
+            current.type === 'TSNonNullExpression')
+    ) {
+        current = current.expression;
+    }
+    return current;
+}
+
+/** @param {any} node */
+function getMemberChain(node) {
+    const parts = [];
+    let current = unwrapExpression(node);
+    while (current && current.type === 'MemberExpression') {
+        if (current.computed || !current.property || current.property.type !== 'Identifier') {
+            return null;
+        }
+        parts.unshift(current.property.name);
+        current = unwrapExpression(current.object);
+    }
+    if (current && current.type === 'Identifier') {
+        parts.unshift(current.name);
+        return parts;
+    }
+    return null;
+}
+
+/** @param {any} node */
+function getXrmMethodCall(node) {
+    if (!node || node.type !== 'CallExpression') return null;
+    const parts = getMemberChain(node.callee);
+    if (!parts || parts[0] !== 'Xrm' || parts[1] !== 'WebApi' || parts.length < 3) return null;
+    const method = parts[parts.length - 1];
+    if (!XRM_WEBAPI_METHODS.has(method)) return null;
+    if (parts.length === 4 && parts[2] !== 'online' && parts[2] !== 'offline') return null;
+    if (parts.length > 4) return null;
+    return method;
+}
+
+/** @param {any} node */
+function isCallTo(node, methodNames) {
+    if (!node || node.type !== 'CallExpression') return false;
+    const callee = unwrapExpression(node.callee);
+    if (!callee) return false;
+    if (callee.type === 'Identifier') return methodNames.has(callee.name);
+    if (callee.type === 'MemberExpression' && !callee.computed && callee.property && callee.property.type === 'Identifier') {
+        return methodNames.has(callee.property.name);
+    }
+    return false;
+}
+
+/** @param {any} node */
+function containsNode(ancestor, descendant) {
+    let current = descendant;
+    while (current) {
+        if (current === ancestor) return true;
+        current = current.parent;
+    }
+    return false;
+}
+
+/** @param {any} node */
+function isIterationCallbackFunction(node) {
+    if (!node || !node.parent || node.parent.type !== 'CallExpression') return false;
+    if (!node.parent.arguments || !node.parent.arguments.includes(node)) return false;
+    const callee = unwrapExpression(node.parent.callee);
+    if (!callee || callee.type !== 'MemberExpression' || callee.computed) return false;
+    return Boolean(callee.property && callee.property.type === 'Identifier' && ITERATION_CALLBACK_METHODS.has(callee.property.name));
+}
+
+/** @param {any} node */
+function getAncestorLoop(node) {
+    let current = node.parent;
+    while (current) {
+        if (
+            current.type === 'ForStatement' ||
+            current.type === 'ForInStatement' ||
+            current.type === 'ForOfStatement' ||
+            current.type === 'WhileStatement' ||
+            current.type === 'DoWhileStatement'
+        ) {
+            return current;
+        }
+        if (current.type === 'FunctionDeclaration' || current.type === 'FunctionExpression' || current.type === 'ArrowFunctionExpression') {
+            if (!isIterationCallbackFunction(current)) return null;
+        }
+        current = current.parent;
+    }
+    return null;
+}
+
+/** @param {any} node */
+function getAncestorIterationCallback(node) {
+    let current = node.parent;
+    while (current) {
+        if (current.type === 'ArrowFunctionExpression' || current.type === 'FunctionExpression') {
+            if (isIterationCallbackFunction(current)) return current;
+            return null;
+        }
+        if (current.type === 'FunctionDeclaration') return null;
+        current = current.parent;
+    }
+    return null;
+}
+
+/** @param {(kind: 'fetchxml' | 'odata') => import('eslint').Rule.RuleModule} kind */
 function createRule(kind) {
     const isFetchXml = kind === 'fetchxml';
     const defaultSanitizers = isFetchXml
@@ -194,14 +331,478 @@ function createRule(kind) {
     };
 }
 
+function createNoQueryInLoopRule() {
+    return {
+        meta: {
+            type: 'problem',
+            docs: {
+                description: 'Disallow Xrm.WebApi calls inside loops or iteration callbacks that cause N+1 requests.',
+            },
+            schema: [],
+            messages: {
+                queryInLoop: 'Avoid Xrm.WebApi.{{ method }} inside a loop or iteration callback; fetch the records in one query and look them up in memory.',
+            },
+        },
+        create(context) {
+            return {
+                CallExpression(node) {
+                    const method = getXrmMethodCall(node);
+                    if (!method) return;
+
+                    const loop = getAncestorLoop(node);
+                    if (loop) {
+                        if (method === 'retrieveMultipleRecords') {
+                            const text = context.sourceCode.getText(loop);
+                            if (/nextLink|fetchXmlPagingCookie|pagingCookie/i.test(text)) return;
+                        }
+                        context.report({ node, messageId: 'queryInLoop', data: { method } });
+                        return;
+                    }
+
+                    if (getAncestorIterationCallback(node)) {
+                        context.report({ node, messageId: 'queryInLoop', data: { method } });
+                    }
+                },
+            };
+        },
+    };
+}
+
+function isLeadingWildcard(value) {
+    if (!value) return false;
+    let candidate = value;
+    if (candidate[0] === '-' || candidate[0] === "'") candidate = candidate.slice(1);
+    if (!candidate) return false;
+    if (candidate[0] === '%' || candidate[0] === '_') return true;
+    return candidate.length >= 2 && candidate[0] === '[' && (candidate[1] === '^' || candidate[1] === '!');
+}
+
+function findLeadingWildcardPattern(text) {
+    if (!text || typeof text !== 'string') return null;
+
+    if (text.includes('<condition')) {
+        const tagPattern = /<condition\b[^>]*>/gi;
+        let tagMatch;
+        while ((tagMatch = tagPattern.exec(text)) !== null) {
+            const attributes = {};
+            const attributePattern = /([a-z][a-z0-9-]*)\s*=\s*(['"])(.*?)\2/gi;
+            let attributeMatch;
+            while ((attributeMatch = attributePattern.exec(tagMatch[0])) !== null) {
+                attributes[attributeMatch[1].toLowerCase()] = attributeMatch[3];
+            }
+            const operator = (attributes.operator || '').toLowerCase();
+            const value = attributes.value || '';
+            if ((operator === 'ends-with' || operator === 'not-end-with') && value.length > 0) {
+                return `${operator} '${value}'`;
+            }
+            if ((operator === 'like' || operator === 'not-like') && isLeadingWildcard(value)) {
+                return `${operator} '${value}'`;
+            }
+        }
+    }
+
+    const odataPattern = /\b(startswith|endswith|contains|substringof)\s*\(\s*[^,()]+,\s*'(?<value>[^']*)'/gi;
+    let match;
+    while ((match = odataPattern.exec(text)) !== null) {
+        const fn = match[1].toLowerCase();
+        const value = match.groups.value || '';
+        if ((fn === 'endswith' && value.length > 0) || isLeadingWildcard(value)) {
+            return `${fn}('${value}')`;
+        }
+    }
+
+    return null;
+}
+
+function createNoLeadingWildcardFilterRule() {
+    return {
+        meta: {
+            type: 'problem',
+            docs: {
+                description: 'Disallow leading wildcard filter values in FetchXML and OData query strings.',
+            },
+            schema: [],
+            messages: {
+                leadingWildcard: "Avoid leading wildcard filter '{{ pattern }}'; it prevents index use and is throttled by Dataverse.",
+            },
+        },
+        create(context) {
+            function checkNode(node, text) {
+                const pattern = findLeadingWildcardPattern(text);
+                if (pattern) {
+                    context.report({ node, messageId: 'leadingWildcard', data: { pattern } });
+                }
+            }
+
+            return {
+                Literal(node) {
+                    if (typeof node.value === 'string') checkNode(node, node.value);
+                },
+                TemplateLiteral(node) {
+                    const text = node.quasis
+                        .map((quasi) => (quasi.value && (quasi.value.cooked ?? quasi.value.raw)) || '')
+                        .join('${}');
+                    checkNode(node, text);
+                },
+            };
+        },
+    };
+}
+
+function staticQueryText(node) {
+    if (!node) return null;
+    const current = unwrapExpression(node);
+    if (current.type === 'Literal') {
+        return typeof current.value === 'string' ? current.value : null;
+    }
+    if (current.type === 'TemplateLiteral') {
+        return current.quasis
+            .map((quasi) => (quasi.value && (quasi.value.cooked ?? quasi.value.raw)) || '')
+            .join('');
+    }
+    if (current.type === 'BinaryExpression' && current.operator === '+') {
+        const left = staticQueryText(current.left);
+        const right = staticQueryText(current.right);
+        if (left === null && right === null) return null;
+        return (left || '') + (right || '');
+    }
+    return null;
+}
+
+function createRequireQuerySelectRule() {
+    const odataSelect = /(?:^|[?&])(?:%24|\$)select=/i;
+    const odataAll = /(?:^|[?&])(?:%24|\$)select=(?:\*|%2a)(?:&|$)/i;
+    const odataEmpty = /(?:^|[?&])(?:%24|\$)select=(?:&|$)/i;
+
+    return {
+        meta: {
+            type: 'problem',
+            docs: {
+                description: 'Require $select or explicit FetchXML attributes in Xrm.WebApi retrieve calls.',
+            },
+            schema: [],
+            messages: {
+                missingSelect: 'Use the $select query option in Xrm.WebApi.{{ method }} and request only the columns you need.',
+                allColumns: 'Do not use $select=* in Xrm.WebApi.{{ method }}; list the columns you need.',
+                fetchAllAttributes: 'Do not select all attributes in FetchXML passed to Xrm.WebApi.{{ method }}; list the required <attribute> elements.',
+            },
+        },
+        create(context) {
+            return {
+                CallExpression(node) {
+                    const method = getXrmMethodCall(node);
+                    if (method !== 'retrieveRecord' && method !== 'retrieveMultipleRecords') return;
+
+                    const optionsIndex = method === 'retrieveRecord' ? 2 : 1;
+                    const argument = node.arguments[optionsIndex];
+                    if (!argument || argument.type === 'Identifier' && argument.name === 'undefined' || argument.type === 'Literal' && argument.value === null) {
+                        context.report({ node, messageId: 'missingSelect', data: { method } });
+                        return;
+                    }
+
+                    const text = staticQueryText(argument);
+                    if (text === null) return;
+
+                    if (/<fetch\b|fetchXml=/i.test(text)) {
+                        if (/<all-attributes\b/i.test(text)) {
+                            context.report({ node, messageId: 'fetchAllAttributes', data: { method } });
+                            return;
+                        }
+                        if (/<fetch\b/i.test(text) && !/<attribute\b/i.test(text)) {
+                            context.report({ node, messageId: 'fetchAllAttributes', data: { method } });
+                        }
+                        return;
+                    }
+
+                    if (odataAll.test(text)) {
+                        context.report({ node, messageId: 'allColumns', data: { method } });
+                    } else if (!odataSelect.test(text) || odataEmpty.test(text)) {
+                        context.report({ node, messageId: 'missingSelect', data: { method } });
+                    }
+                },
+            };
+        },
+    };
+}
+
+function isFormContextReceiver(receiverNode, callNode) {
+    const receiver = unwrapExpression(receiverNode);
+    if (!receiver) return false;
+
+    if (receiver.type === 'Identifier') {
+        if (/formcontext|formctx|^fc$/i.test(receiver.name)) return true;
+        const name = receiver.name;
+        const scope = getFunctionScope(callNode);
+        if (!scope) return false;
+        let found = false;
+        function visit(node) {
+            if (!node || found) return;
+            if (Array.isArray(node)) {
+                for (const item of node) visit(item);
+                return;
+            }
+            if (typeof node !== 'object') return;
+            if (
+                node.type === 'VariableDeclarator' &&
+                node.id &&
+                node.id.type === 'Identifier' &&
+                node.id.name === name &&
+                node.init
+            ) {
+                const initChain = getMemberChain(node.init);
+                if (initChain && initChain.includes('getFormContext')) {
+                    found = true;
+                    return;
+                }
+            }
+            for (const [key, value] of Object.entries(node)) {
+                if (key === 'parent') continue;
+                if (value && typeof value === 'object') visit(value);
+            }
+        }
+        visit(scope);
+        return found;
+    }
+
+    if (receiver.type === 'MemberExpression' && !receiver.computed && receiver.property && receiver.property.type === 'Identifier') {
+        return /formcontext/i.test(receiver.property.name);
+    }
+
+    if (receiver.type === 'CallExpression') {
+        const parts = getMemberChain(receiver.callee);
+        if (parts && parts[parts.length - 1] === 'getFormContext') return true;
+    }
+
+    return false;
+}
+
+function containsIdentifier(node, name) {
+    if (!node || typeof node !== 'object') return false;
+    if (Array.isArray(node)) return node.some((item) => containsIdentifier(item, name));
+    if (node.type === 'Identifier') return node.name === name;
+    for (const [key, value] of Object.entries(node)) {
+        if (key === 'parent') continue;
+        if (value && typeof value === 'object' && containsIdentifier(value, name)) return true;
+    }
+    return false;
+}
+
+function getFunctionScope(node) {
+    let current = node.parent;
+    while (current) {
+        if (
+            current.type === 'FunctionDeclaration' ||
+            current.type === 'FunctionExpression' ||
+            current.type === 'ArrowFunctionExpression' ||
+            current.type === 'Program'
+        ) {
+            return current;
+        }
+        current = current.parent;
+    }
+    return null;
+}
+
+function hasGuardReference(scopeNode, name) {
+    let found = false;
+
+    function visit(node, inTest) {
+        if (!node || found) return;
+        if (Array.isArray(node)) {
+            for (const item of node) visit(item, inTest);
+            return;
+        }
+        if (typeof node !== 'object') return;
+
+        if (
+            (node.type === 'IfStatement' || node.type === 'ConditionalExpression' || node.type === 'WhileStatement' || node.type === 'DoWhileStatement') &&
+            containsIdentifier(node.test, name)
+        ) {
+            found = true;
+            return;
+        }
+        if (node.type === 'ForStatement' && node.test && containsIdentifier(node.test, name)) {
+            found = true;
+            return;
+        }
+        if (
+            node.type === 'LogicalExpression' &&
+            (node.operator === '&&' || node.operator === '||' || node.operator === '??') &&
+            containsIdentifier(node.left, name)
+        ) {
+            found = true;
+            return;
+        }
+        if (node.type === 'UnaryExpression' && node.operator === '!' && containsIdentifier(node.argument, name)) {
+            found = true;
+            return;
+        }
+
+        for (const [key, value] of Object.entries(node)) {
+            if (key === 'parent') continue;
+            if (value && typeof value === 'object') visit(value, inTest);
+            if (found) return;
+        }
+    }
+
+    visit(scopeNode, false);
+    return found;
+}
+
+function findMemberAccessOnIdentifier(scopeNode, name) {
+    let result = null;
+
+    function visit(node) {
+        if (!node || result) return;
+        if (Array.isArray(node)) {
+            for (const item of node) visit(item);
+            return;
+        }
+        if (typeof node !== 'object') return;
+        if (
+            node.type === 'MemberExpression' &&
+            node.object &&
+            node.object.type === 'Identifier' &&
+            node.object.name === name &&
+            !node.optional
+        ) {
+            result = node;
+            return;
+        }
+        for (const [key, value] of Object.entries(node)) {
+            if (key === 'parent') continue;
+            if (value && typeof value === 'object') visit(value);
+            if (result) return;
+        }
+    }
+
+    visit(scopeNode);
+    return result;
+}
+
+function createRequireFormContextGuardRule() {
+    return {
+        meta: {
+            type: 'problem',
+            docs: {
+                description: 'Require null guards for formContext.getAttribute and formContext.getControl results.',
+            },
+            schema: [],
+            messages: {
+                unguardedResult: 'formContext.{{ method }}(...) returns null when the column or control is not on the form; guard the result before using it.',
+            },
+        },
+        create(context) {
+            return {
+                CallExpression(node) {
+                    const callee = unwrapExpression(node.callee);
+                    if (
+                        !callee ||
+                        callee.type !== 'MemberExpression' ||
+                        callee.computed ||
+                        !callee.property ||
+                        callee.property.type !== 'Identifier' ||
+                        !FORM_CONTEXT_METHODS.has(callee.property.name) ||
+                        !node.arguments ||
+                        node.arguments.length === 0
+                    ) {
+                        return;
+                    }
+                    if (!isFormContextReceiver(callee.object, node)) return;
+                    const method = callee.property.name;
+
+                    if (node.parent && node.parent.type === 'MemberExpression' && node.parent.object === node && !node.parent.optional) {
+                        context.report({ node, messageId: 'unguardedResult', data: { method } });
+                        return;
+                    }
+
+                    if (node.parent && node.parent.type === 'VariableDeclarator' && node.parent.init === node && node.parent.id && node.parent.id.type === 'Identifier') {
+                        const name = node.parent.id.name;
+                        const scope = getFunctionScope(node);
+                        if (scope && !hasGuardReference(scope, name)) {
+                            const usage = findMemberAccessOnIdentifier(scope, name);
+                            if (usage) {
+                                context.report({ node: usage, messageId: 'unguardedResult', data: { method } });
+                            }
+                        }
+                    }
+                },
+            };
+        },
+    };
+}
+
+function createNoHardcodedGuidRule() {
+    return {
+        meta: {
+            type: 'problem',
+            docs: {
+                description: 'Disallow hard-coded Dataverse record or environment GUIDs in web resources.',
+            },
+            schema: [
+                {
+                    type: 'object',
+                    properties: {
+                        allowed: {
+                            type: 'array',
+                            items: { type: 'string' },
+                            uniqueItems: true,
+                        },
+                    },
+                    additionalProperties: false,
+                },
+            ],
+            messages: {
+                hardcodedGuid: "Avoid hard-coded GUID '{{ guid }}'; load environment-specific IDs from configuration or use an alternate key.",
+            },
+        },
+        create(context) {
+            const options = (context.options && context.options[0]) || {};
+            const allowed = new Set(
+                (Array.isArray(options.allowed) ? options.allowed : [])
+                    .map((value) => String(value).replace(/[{}]/g, '').toLowerCase()),
+            );
+            const filename = (context.filename || (context.getFilename && context.getFilename()) || '').replace(/\\/g, '/');
+            const isTestFile = /(?:^|\/)(?:tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(filename);
+
+            function check(node, value) {
+                if (isTestFile || typeof value !== 'string' || value.length === 0) return;
+                if (!GUID_PATTERN.test(value)) return;
+                const normalized = value.replace(/[{}]/g, '').toLowerCase();
+                if (normalized === '00000000-0000-0000-0000-000000000000') return;
+                if (allowed.has(normalized)) return;
+                context.report({ node, messageId: 'hardcodedGuid', data: { guid: normalized } });
+            }
+
+            return {
+                Literal(node) {
+                    if (typeof node.value === 'string') check(node, node.value);
+                },
+                TemplateLiteral(node) {
+                    if (node.expressions && node.expressions.length > 0) return;
+                    const value = node.quasis
+                        .map((quasi) => (quasi.value && (quasi.value.cooked ?? quasi.value.raw)) || '')
+                        .join('');
+                    check(node, value);
+                },
+            };
+        },
+    };
+}
+
 const plugin = {
     meta: {
         name: '@alm4dataverse/dataverse-analyzers',
-        version: '1.0.0',
+        version: '0.2.0',
     },
     rules: {
         'no-unsafe-fetchxml': createRule('fetchxml'),
         'no-unsafe-odata-query': createRule('odata'),
+        'no-query-in-loop': createNoQueryInLoopRule(),
+        'no-leading-wildcard-filter': createNoLeadingWildcardFilterRule(),
+        'require-query-select': createRequireQuerySelectRule(),
+        'require-form-context-guard': createRequireFormContextGuardRule(),
+        'no-hardcoded-guid': createNoHardcodedGuidRule(),
     },
 };
 

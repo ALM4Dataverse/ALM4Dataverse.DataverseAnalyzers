@@ -30,7 +30,7 @@ Add the package to the project that contains your plug-in, workflow or client co
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="ALM4Dataverse.DataverseAnalyzers" Version="0.1.0" PrivateAssets="all" />
+  <PackageReference Include="ALM4Dataverse.DataverseAnalyzers" Version="0.2.0" PrivateAssets="all" />
 </ItemGroup>
 ```
 
@@ -81,14 +81,19 @@ Start with the plug-in and workflow rules if your project is a Dataverse plug-in
 - [DV0101: IPlugin implementations must be stateless](rules/dv0101.md)
 - [DV0102: Avoid parallel execution in plugins and workflows](rules/dv0102.md)
 - [DV0103: Avoid batch requests in plugins and workflows](rules/dv0103.md)
-- [DV0110: Update plugin registrations need filtering attributes](rules/dv0110.md)
+- [DV0110: Update plugin registrations need effective filtering attributes](rules/dv0110.md)
+- [DV0113: Avoid AppDomain event subscriptions in plugins](rules/dv0113.md)
+- [DV0115: Do not swallow exceptions in plugins](rules/dv0115.md)
+- [DV0118: Avoid updating the triggering record in plugins](rules/dv0118.md)
 
 Start with the client and query rules if your project is a .NET application or plugin that queries Dataverse:
 
 - [DV0001: Avoid retrieving all columns](rules/dv0001.md)
-- [DV0002: Prefer ServiceClient over CrmServiceClient](rules/dv0002.md)
+- [DV0002: Prefer ServiceClient over legacy clients](rules/dv0002.md)
 - [DV0003: Avoid secrets in connection strings](rules/dv0003.md)
 - [DV0005: Dispose ServiceClient instances](rules/dv0005.md)
+- [DV0008: Avoid Dataverse queries inside loops](rules/dv0008.md)
+- [DV0010: Avoid dynamic FetchXML or OData queries](rules/dv0010.md)
 
 ## What the analyzer does not do
 

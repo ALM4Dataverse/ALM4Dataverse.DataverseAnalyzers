@@ -12,12 +12,12 @@ namespace Dataverse.Analyzers.Tests;
 
 public sealed class DocumentationTests
 {
-    private const string DocumentationBaseUrl = "https://alm4dataverse.github.io/dataverse-analyzers/v0.1.0/rules/";
+    private const string DocumentationBaseUrl = "https://alm4dataverse.github.io/dataverse-analyzers/stable/rules/";
     private static readonly Regex MarkdownLinkPattern = new(@"\]\(([^)\s]+)\)", RegexOptions.Compiled);
     private static readonly Regex UrlPattern = new(@"https://[^)\s]+", RegexOptions.Compiled);
 
     [Fact]
-    public void EveryRuleHasVersionedHelpLinkAndDocumentationPage()
+    public void EveryRuleHasStableHelpLinkAndDocumentationPage()
     {
         var descriptors = GetDescriptors();
         Assert.NotEmpty(descriptors);

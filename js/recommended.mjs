@@ -15,8 +15,8 @@ const reactHookRules =
  * Recommended ESLint flat config for Power Platform JavaScript, TypeScript and React projects.
  *
  * This preset composes ESLint, typescript-eslint, React Hooks and Power Apps checker
- * rules with the ALM4Dataverse FetchXML and OData query construction rules. Add project
- * overrides after the spread config.
+ * rules with the Dataverse query safety, N+1, column selection, form guard and
+ * hard-coded GUID rules. Add project overrides after the spread config.
  */
 const config = [
     {
@@ -62,6 +62,11 @@ const config = [
             ...reactHookRules,
             '@alm4dataverse/no-unsafe-fetchxml': 'error',
             '@alm4dataverse/no-unsafe-odata-query': 'error',
+            '@alm4dataverse/no-query-in-loop': 'warn',
+            '@alm4dataverse/no-leading-wildcard-filter': 'warn',
+            '@alm4dataverse/require-query-select': 'warn',
+            '@alm4dataverse/require-form-context-guard': 'warn',
+            '@alm4dataverse/no-hardcoded-guid': 'warn',
             'no-eval': 'error',
             'no-with': 'error',
         },

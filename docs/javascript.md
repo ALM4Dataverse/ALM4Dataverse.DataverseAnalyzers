@@ -15,7 +15,7 @@ The package includes:
 - `typescript-eslint` recommended rules
 - `eslint-plugin-react-hooks` recommended rules
 - `@microsoft/eslint-plugin-power-apps` Power Apps checker rules
-- ALM4Dataverse FetchXML and OData query construction rules
+- Dataverse query safety, N+1, column selection, form guard and hard-coded GUID rules
 
 It does not modify project files or inject configuration.
 
@@ -68,12 +68,19 @@ The preset ignores `node_modules`, `dist`, `build`, `out`, `bin`, `obj` and `gen
 
 ## Rules and options
 
-The preset enables the two Dataverse-specific rules as errors:
+The preset adds these Dataverse-specific rules:
 
-- `@alm4dataverse/no-unsafe-fetchxml`
-- `@alm4dataverse/no-unsafe-odata-query`
+| Rule | Default | Purpose |
+| --- | --- | --- |
+| `@alm4dataverse/no-unsafe-fetchxml` | Error | Flags unescaped dynamic values in FetchXML strings |
+| `@alm4dataverse/no-unsafe-odata-query` | Error | Flags unescaped dynamic values in OData query strings and API URLs |
+| `@alm4dataverse/no-query-in-loop` | Warn | Flags `Xrm.WebApi` calls inside loops or iteration callbacks |
+| `@alm4dataverse/no-leading-wildcard-filter` | Warn | Flags leading wildcard filters in FetchXML and OData strings |
+| `@alm4dataverse/require-query-select` | Warn | Requires `$select` or explicit FetchXML attributes in retrieve calls |
+| `@alm4dataverse/require-form-context-guard` | Warn | Requires null guards for `getAttribute` and `getControl` results |
+| `@alm4dataverse/no-hardcoded-guid` | Warn | Flags hard-coded GUID literals outside tests |
 
-See the [JavaScript and TypeScript rules](javascript-rules.md) page for their defaults, safe helper names, examples and override syntax.
+See the [JavaScript and TypeScript rules](javascript-rules.md) page for their defaults, safe helper names, configuration options, examples and override syntax.
 
 ## Relationship to ALM4Dataverse
 

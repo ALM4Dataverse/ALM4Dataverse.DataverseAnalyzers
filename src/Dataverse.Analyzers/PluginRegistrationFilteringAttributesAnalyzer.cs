@@ -51,7 +51,7 @@ public sealed class PluginRegistrationFilteringAttributesAnalyzer : DiagnosticAn
         var filteringArgument = AnalyzerHelpers.FindAttributeArgument(attribute, 4, "filteringAttributes", context.SemanticModel, context.CancellationToken);
         if (filteringArgument is null)
         {
-            context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.PluginRegistrationFilteringAttributes, attribute.GetLocation(), message));
+            context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.PluginRegistrationFilteringAttributes, attribute.GetLocation(), message, "filtering attributes are missing"));
             return;
         }
 
@@ -64,7 +64,34 @@ public sealed class PluginRegistrationFilteringAttributesAnalyzer : DiagnosticAn
         var trimmed = filteringValue.Trim();
         if (trimmed.Length == 0 || trimmed == "*")
         {
-            context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.PluginRegistrationFilteringAttributes, filteringArgument.Syntax.GetLocation(), message));
+            context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.PluginRegistrationFilteringAttributes, filteringArgument.Syntax.GetLocation(), message, "filtering attributes are empty or '*'"));
+            return;
+        }
+
+        var entityArgument = AnalyzerHelpers.FindAttributeArgument(attribute, 1, "entity", context.SemanticModel, context.CancellationToken);
+        if (entityArgument is null)
+        {
+            return;
+        }
+
+        var entity = AnalyzerHelpers.GetConstantString(entityArgument.Syntax.Expression, context.SemanticModel, context.CancellationToken);
+        if (entity is null || string.IsNullOrWhiteSpace(entity))
+        {
+            return;
+        }
+
+        var primaryKey = entity.Trim() + "id";
+        foreach (var attributeName in trimmed.Split(','))
+        {
+            if (string.Equals(attributeName.Trim(), primaryKey, StringComparison.OrdinalIgnoreCase))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(
+                    DiagnosticDescriptors.PluginRegistrationFilteringAttributes,
+                    filteringArgument.Syntax.Expression.GetLocation(),
+                    message,
+                    $"the primary key '{primaryKey}' is always included"));
+                return;
+            }
         }
     }
 }

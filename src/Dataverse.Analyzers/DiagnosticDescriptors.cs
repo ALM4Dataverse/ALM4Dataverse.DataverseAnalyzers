@@ -4,7 +4,7 @@ namespace Dataverse.Analyzers;
 
 internal static class DiagnosticDescriptors
 {
-    private const string HelpBase = "https://alm4dataverse.github.io/dataverse-analyzers/v0.1.0/rules/";
+    private const string HelpBase = "https://alm4dataverse.github.io/dataverse-analyzers/stable/rules/";
 
     public static readonly DiagnosticDescriptor ColumnSetAllColumns = Create(
         "DV0001",
@@ -16,11 +16,11 @@ internal static class DiagnosticDescriptors
 
     public static readonly DiagnosticDescriptor PreferServiceClient = Create(
         "DV0002",
-        "Prefer ServiceClient over CrmServiceClient",
-        "Use Microsoft.PowerPlatform.Dataverse.Client.ServiceClient instead of legacy CrmServiceClient",
+        "Prefer ServiceClient over legacy clients",
+        "Use Microsoft.PowerPlatform.Dataverse.Client.ServiceClient instead of legacy {0}",
         "Dataverse.Design",
         DiagnosticSeverity.Warning,
-        "CrmServiceClient is the legacy ADAL-based .NET Framework client. New and cross-platform Dataverse clients should use Microsoft.PowerPlatform.Dataverse.Client.ServiceClient.");
+        "CrmServiceClient is the legacy ADAL-based .NET Framework client and OrganizationServiceProxy uses deprecated WS-Trust authentication. New and cross-platform Dataverse clients should use Microsoft.PowerPlatform.Dataverse.Client.ServiceClient.");
 
     public static readonly DiagnosticDescriptor HardCodedConnectionSecret = Create(
         "DV0003",
@@ -136,11 +136,11 @@ internal static class DiagnosticDescriptors
 
     public static readonly DiagnosticDescriptor PluginRegistrationFilteringAttributes = Create(
         "DV0110",
-        "Update plugin registrations need filtering attributes",
-        "Plugin registration for '{0}' must declare explicit filtering attributes instead of missing/empty attributes or '*'",
+        "Update plugin registrations need effective filtering attributes",
+        "Plugin registration for '{0}' has ineffective filtering attributes: {1}",
         "Dataverse.Performance",
         DiagnosticSeverity.Warning,
-        "Without filtering attributes, an Update plugin step runs on every update to the table. Filtering attributes limit execution to updates whose payload includes the selected columns.");
+        "Without filtering attributes, an Update plugin step runs on every update to the table. Filtering attributes limit execution to updates whose payload includes the selected columns. Do not use missing/empty attributes, '*', or the table primary key, which is always included in updates.");
 
     public static readonly DiagnosticDescriptor PluginRegistrationRetrieve = Create(
         "DV0111",
@@ -157,6 +157,134 @@ internal static class DiagnosticDescriptors
         "Dataverse.Reliability",
         DiagnosticSeverity.Warning,
         "The Dataverse plug-in and workflow pipeline is synchronous. Blocking on Task.Result, Task.Wait or GetAwaiter().GetResult() on pipeline threads ties up worker threads and can deadlock. Prefer keeping asynchronous work outside the pipeline; when a synchronous external call is required, follow Microsoft's synchronous pattern with an explicit timeout and disabled keep-alive.");
+
+    public static readonly DiagnosticDescriptor QueryInsideLoop = Create(
+        "DV0008",
+        "Avoid Dataverse queries inside loops",
+        "Avoid '{0}' inside a loop; fetch related records in a single query instead",
+        "Dataverse.Performance",
+        DiagnosticSeverity.Warning,
+        "Calling Retrieve, RetrieveMultiple or Execute for each iteration causes N+1 round trips. Fetch the records in one query and look them up in memory.");
+
+    public static readonly DiagnosticDescriptor LeadingWildcardFilter = Create(
+        "DV0009",
+        "Avoid leading wildcard filters",
+        "Avoid leading wildcard filter '{0}'; it prevents index use and is throttled by Dataverse",
+        "Dataverse.Performance",
+        DiagnosticSeverity.Warning,
+        "Filter values beginning with a wildcard, and suffix-only operators such as ends-with, force Dataverse to scan the table. Dataverse heavily throttles these queries and returns timeout errors.");
+
+    public static readonly DiagnosticDescriptor DynamicQueryString = Create(
+        "DV0010",
+        "Avoid dynamic FetchXML or OData queries",
+        "Avoid building {0} from dynamic string values; use constant queries, safe builders or escaping helpers",
+        "Dataverse.Security",
+        DiagnosticSeverity.Warning,
+        "Interpolating or concatenating unescaped values into FetchXML or OData changes query syntax and can allow query injection. Build XML with XElement/XDocument, use fixed queries with typed filters, or pass values through recognised escaping helpers.");
+
+    public static readonly DiagnosticDescriptor NullableAttributeDereference = Create(
+        "DV0011",
+        "Check nullable attribute values before dereference",
+        "Check the result of GetAttributeValue<{0}> for null before dereferencing '{1}'",
+        "Dataverse.Reliability",
+        DiagnosticSeverity.Warning,
+        "Entity.GetAttributeValue<T> returns the default value when an attribute is missing, which is null for reference types such as EntityReference, OptionSetValue and string. Dereferencing the result without a null check causes NullReferenceException.");
+
+    public static readonly DiagnosticDescriptor HardCodedGuid = Create(
+        "DV0012",
+        "Avoid hard-coded GUIDs",
+        "Avoid hard-coded GUID '{0}'; load environment-specific IDs from configuration or use an alternate key",
+        "Dataverse.Design",
+        DiagnosticSeverity.Warning,
+        "Record, user, team, queue and other environment-specific GUIDs differ between Dataverse environments. Hard-coded GUIDs work in one environment and break after solution deployment.");
+
+    public static readonly DiagnosticDescriptor DeprecatedUpdateMessage = Create(
+        "DV0013",
+        "Avoid deprecated update message requests",
+        "Avoid deprecated '{0}'; use Update or UpdateRequest instead",
+        "Dataverse.Design",
+        DiagnosticSeverity.Warning,
+        "Microsoft deprecated specialized update messages such as AssignRequest and SetStateRequest. Perform those updates through IOrganizationService.Update or UpdateRequest.");
+
+    public static readonly DiagnosticDescriptor UpdateRetrievedEntity = Create(
+        "DV0014",
+        "Only update changed attributes",
+        "Only include changed attributes when calling Update; do not pass an entity returned from Retrieve or RetrieveMultiple",
+        "Dataverse.Design",
+        DiagnosticSeverity.Warning,
+        "Passing a retrieved entity back to Update marks every retrieved column as changed, triggering unwanted business logic and auditing. Create a new Entity with only the changed attributes.");
+
+    public static readonly DiagnosticDescriptor InconsistentPaging = Create(
+        "DV0015",
+        "Configure paging and Distinct consistently",
+        "Query paging or Distinct configuration is inconsistent: {0}",
+        "Dataverse.Performance",
+        DiagnosticSeverity.Warning,
+        "Distinct queries require an explicit order for deterministic paging, TopCount/top must not be combined with paging, and ReturnTotalRecordCount cannot be requested together with TopCount.");
+
+    public static readonly DiagnosticDescriptor AppDomainEventSubscription = Create(
+        "DV0113",
+        "Avoid AppDomain event subscriptions in plugins",
+        "Avoid subscribing to AppDomain.{0} inside a plugin or workflow",
+        "Dataverse.Reliability",
+        DiagnosticSeverity.Error,
+        "Microsoft states that plugin logic should not rely on AppDomain events or properties. Registering for AppDomain events can fail and leak plugin instances cached by Dataverse.");
+
+    public static readonly DiagnosticDescriptor PluginImageAllColumns = Create(
+        "DV0114",
+        "Plugin entity images must select explicit columns",
+        "Plugin entity image '{0}' does not declare explicit attributes; select only the columns the logic needs",
+        "Dataverse.Performance",
+        DiagnosticSeverity.Warning,
+        "Selecting all columns for a pre- or post-image retrieves and serializes every column on every plugin execution. Register only the columns the plugin reads.");
+
+    public static readonly DiagnosticDescriptor SwallowedPluginException = Create(
+        "DV0115",
+        "Do not swallow exceptions in plugins",
+        "Catch block swallows exceptions; trace the failure and rethrow or throw InvalidPluginExecutionException",
+        "Dataverse.Reliability",
+        DiagnosticSeverity.Warning,
+        "Dataverse cannot safely swallow a failed data operation inside a plugin transaction. Trace the failure and rethrow or throw InvalidPluginExecutionException.");
+
+    public static readonly DiagnosticDescriptor PluginUsesTracing = Create(
+        "DV0116",
+        "Use ITracingService in plugins",
+        "Plugin class '{0}' does not use ITracingService.Trace; add diagnostic tracing for failures",
+        "Dataverse.Usage",
+        DiagnosticSeverity.Info,
+        "ITracingService writes to the Plugin Trace Log and is the supported way to diagnose sandboxed plugin failures. Continue to use it even when Application Insights ILogger is configured.");
+
+    public static readonly DiagnosticDescriptor SystemServiceContext = Create(
+        "DV0117",
+        "Avoid SYSTEM service context by default",
+        "CreateOrganizationService(null) runs as the SYSTEM user; pass context.UserId unless elevation is deliberate",
+        "Dataverse.Security",
+        DiagnosticSeverity.Warning,
+        "Passing null to IOrganizationServiceFactory.CreateOrganizationService creates a service that runs as the Dataverse SYSTEM user and bypasses caller privileges. Use context.UserId unless elevation is explicitly reviewed.");
+
+    public static readonly DiagnosticDescriptor PluginSelfUpdate = Create(
+        "DV0118",
+        "Avoid updating the triggering record in plugins",
+        "Avoid calling Update on the triggering record inside a plugin; mutate Target in PreOperation or use images and guarded logic",
+        "Dataverse.Performance",
+        DiagnosticSeverity.Warning,
+        "Calling Update on the record that triggered the plugin adds a second write, fires Update steps again and can cause recursion. Mutate Target in PreOperation where possible.");
+
+    public static readonly DiagnosticDescriptor RetrieveTriggeringRecord = Create(
+        "DV0119",
+        "Avoid retrieving the triggering record instead of using images",
+        "Avoid retrieving the triggering record inside a plugin; use Target or an entity image when it contains the values you need",
+        "Dataverse.Performance",
+        DiagnosticSeverity.Info,
+        "A Retrieve call inside a plugin adds a round trip. Target contains submitted values and registered pre-/post-images contain snapshots without an extra database read.");
+
+    public static readonly DiagnosticDescriptor DataverseWebApiInPlugin = Create(
+        "DV0120",
+        "Avoid calling Dataverse Web API from plugins",
+        "Avoid '{0}' inside a plugin or workflow; use IOrganizationServiceFactory and the organization service",
+        "Dataverse.Reliability",
+        DiagnosticSeverity.Warning,
+        "Plugins must use the organization service obtained from IOrganizationServiceFactory. Microsoft states that the Web API and self-authentication are not supported inside plugins.");
 
     private static DiagnosticDescriptor Create(
         string id,

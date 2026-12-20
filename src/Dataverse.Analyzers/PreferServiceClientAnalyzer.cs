@@ -22,7 +22,8 @@ public sealed class PreferServiceClientAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeIdentifier(SyntaxNodeAnalysisContext context)
     {
         var identifier = (IdentifierNameSyntax)context.Node;
-        if (identifier.Identifier.ValueText != "CrmServiceClient")
+        var name = identifier.Identifier.ValueText;
+        if (name != "CrmServiceClient" && name != "OrganizationServiceProxy")
         {
             return;
         }
@@ -31,9 +32,12 @@ public sealed class PreferServiceClientAnalyzer : DiagnosticAnalyzer
         var type = symbol as INamedTypeSymbol ??
                    (symbol as IMethodSymbol)?.ContainingType ??
                    context.SemanticModel.GetTypeInfo(identifier, context.CancellationToken).Type;
-        if (AnalyzerHelpers.IsType(type, AnalyzerHelpers.CrmServiceClientType))
+        var expectedType = name == "CrmServiceClient"
+            ? AnalyzerHelpers.CrmServiceClientType
+            : AnalyzerHelpers.OrganizationServiceProxyType;
+        if (AnalyzerHelpers.IsType(type, expectedType))
         {
-            context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.PreferServiceClient, identifier.GetLocation()));
+            context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.PreferServiceClient, identifier.GetLocation(), name));
         }
     }
 }

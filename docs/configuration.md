@@ -98,8 +98,16 @@ Some source-only rules cannot see the whole application and are intentionally co
 
 - [DV0107](rules/dv0107.md) checks whether a concrete `IPlugin` class mentions `Depth`. Suppress it on classes that cannot recurse, or where recursion is handled by a shared base class or helper.
 - [DV0108](rules/dv0108.md) and [DV0109](rules/dv0109.md) inspect direct `HttpClient` creation and local configuration. If a factory or helper configures timeout and keep-alive, suppress them around the factory call or disable them for that project with a documented reason.
-- [DV0110](rules/dv0110.md) and [DV0111](rules/dv0111.md) analyze `CrmPluginRegistration` attributes in source. Registration configured elsewhere is not checked; see the rule pages for details.
+- [DV0008](rules/dv0008.md) flags direct Dataverse service calls inside loops. It excludes recognised paging loops and does not perform interprocedural analysis; suppress it when a loop intentionally processes records one at a time.
+- [DV0012](rules/dv0012.md) flags GUID literals outside test-looking paths. Use `dotnet_diagnostic.DV0012.allowed_guids` in `.editorconfig` for reviewed fixed platform IDs instead of repeating suppressions.
+- [DV0014](rules/dv0014.md) follows local initialisers from `Retrieve`/`RetrieveMultiple` to `Update`. Suppress it where a synchronisation job intentionally refreshes every mapped column.
+- [DV0015](rules/dv0015.md) checks explicit `QueryExpression` and FetchXML paging/`Distinct` combinations. Suppress it when a shared query builder adds ordering after the creation site.
+- [DV0110](rules/dv0110.md), [DV0111](rules/dv0111.md) and [DV0114](rules/dv0114.md) analyze `CrmPluginRegistration` attributes in source. Registration configured elsewhere is not checked; see the rule pages for details.
 - [DV0112](rules/dv0112.md) warns on blocking task calls in plug-ins and workflows. Microsoft's synchronous plug-in sample uses `GetAwaiter().GetResult()` for external HTTP calls. If you follow that pattern with a short timeout and disabled keep-alive, suppress the rule locally with a justification, or move the asynchronous work out of the pipeline.
+- [DV0115](rules/dv0115.md) flags catch blocks with no rethrow in their own body. A catch that calls a helper which throws is still reported; suppress after review if that helper guarantees failure propagation.
+- [DV0116](rules/dv0116.md) is an informational check for direct plug-in classes that never reference `ITracingService.Trace`. Suppress it when tracing is handled by a shared base class or helper.
+- [DV0119](rules/dv0119.md) is informational and suggests `Target` or images instead of retrieving the primary record. Suppress it when fresh state or values not present in an image are required.
+- [DV0120](rules/dv0120.md) checks Dataverse Web API URL literals and authenticated client construction inside plug-ins. Suppress it only if the URL is clearly not the Dataverse Web API.
 
 ## Generated code
 

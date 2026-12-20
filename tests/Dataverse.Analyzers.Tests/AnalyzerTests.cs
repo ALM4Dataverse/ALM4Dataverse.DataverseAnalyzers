@@ -23,6 +23,108 @@ public sealed class AnalyzerTests
             using Microsoft.Xrm.Tooling.Connector;
             class Sample { object Run() => new CrmServiceClient("Url=https://example.test;"); }
             """);
+        yield return Rule("DV0002", """
+            using Microsoft.Xrm.Sdk.Client;
+            class Sample { object Run() => new OrganizationServiceProxy("Url=https://example.test;"); }
+            """);
+        yield return Rule("DV0008", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                void Run(IOrganizationService service, Guid[] ids)
+                {
+                    foreach (var id in ids)
+                    {
+                        service.Retrieve("account", id, new ColumnSet("name"));
+                    }
+                }
+            }
+            """);
+        yield return Rule("DV0009", """
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                object Run() => new ConditionExpression("name", ConditionOperator.Like, "%contoso%");
+            }
+            """);
+        yield return Rule("DV0009", """
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                object Run(FilterExpression filter)
+                {
+                    filter.AddCondition("name", ConditionOperator.Like, "%contoso%");
+                    return "<fetch><entity name='account'><filter><condition attribute='name' operator='ends-with' value='contoso' /></filter></entity></fetch>";
+                }
+            }
+            """);
+        yield return Rule("DV0010", """
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                object Run(string name) =>
+                    new FetchExpression($"<fetch><entity name='account'><filter><condition attribute='name' operator='eq' value='{name}' /></filter></entity></fetch>");
+            }
+            """);
+        yield return Rule("DV0010", """
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                object Run(string name) =>
+                    new FetchExpression(string.Format("<fetch><entity name='account'><filter><condition attribute='name' operator='eq' value='{0}' /></filter></entity></fetch>", name));
+            }
+            """);
+        yield return Rule("DV0011", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            class Sample
+            {
+                Guid Run(Entity entity) => entity.GetAttributeValue<EntityReference>("parentid").Id;
+            }
+            """);
+        yield return Rule("DV0012", """
+            using System;
+            class Sample
+            {
+                Guid Run() => Guid.Parse("11111111-2222-3333-4444-555555555555");
+            }
+            """);
+        yield return Rule("DV0013", """
+            using Microsoft.Crm.Sdk.Messages;
+            class Sample
+            {
+                object Run() => new AssignRequest();
+            }
+            """);
+        yield return Rule("DV0014", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                void Run(IOrganizationService service)
+                {
+                    var account = service.Retrieve("account", Guid.NewGuid(), new ColumnSet("name"));
+                    account["name"] = "Contoso";
+                    service.Update(account);
+                }
+            }
+            """);
+        yield return Rule("DV0015", """
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                QueryExpression Run() => new QueryExpression("account") { Distinct = true };
+            }
+            """);
+        yield return Rule("DV0015", """
+            class Sample
+            {
+                string Run() => "<fetch top='10' page='1'><entity name='account'><attribute name='name' /></entity></fetch>";
+            }
+            """);
         yield return Rule("DV0003", """
             class Sample { string Run() => "AuthType=ClientSecret;Url=https://example.test;ClientSecret=not-a-real-secret;"; }
             """);
@@ -141,6 +243,104 @@ public sealed class AnalyzerTests
                 }
             }
             """);
+        yield return Rule("DV0110", """
+            using DynamicsCrm.DevKit.Analyzers;
+            using Microsoft.Xrm.Sdk;
+            [CrmPluginRegistration("Update", "account", StageEnum.PostOperation, ExecutionModeEnum.Synchronous, "accountid,name", "step", 1, IsolationModeEnum.Sandbox)]
+            class PrimaryKeyPlugin : IPlugin { public void Execute(System.IServiceProvider serviceProvider) { } }
+            """);
+        yield return Rule("DV0113", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    AppDomain.CurrentDomain.UnhandledException += OnUnhandled;
+                }
+                static void OnUnhandled(object sender, UnhandledExceptionEventArgs args) { }
+            }
+            """);
+        yield return Rule("DV0114", """
+            using DynamicsCrm.DevKit.Analyzers;
+            using Microsoft.Xrm.Sdk;
+            [CrmPluginRegistration("Update", "account", StageEnum.PostOperation, ExecutionModeEnum.Synchronous, "name", "step", 1, IsolationModeEnum.Sandbox, Image1Name = "PreImage", Image1Attributes = "*")]
+            class ImagePlugin : IPlugin { public void Execute(System.IServiceProvider serviceProvider) { } }
+            """);
+        yield return Rule("DV0114", """
+            using DynamicsCrm.DevKit.Analyzers;
+            using Microsoft.Xrm.Sdk;
+            [CrmPluginRegistration("Update", "account", StageEnum.PostOperation, ExecutionModeEnum.Synchronous, "name", "step", 1, IsolationModeEnum.Sandbox, Image1Name = "PreImage")]
+            class MissingImageAttributesPlugin : IPlugin { public void Execute(System.IServiceProvider serviceProvider) { } }
+            """);
+        yield return Rule("DV0115", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    try { }
+                    catch (Exception) { }
+                }
+            }
+            """);
+        yield return Rule("DV0116", """
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider) { }
+            }
+            """);
+        yield return Rule("DV0117", """
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    var factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
+                    factory.CreateOrganizationService(null);
+                }
+            }
+            """);
+        yield return Rule("DV0118", """
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    var context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
+                    var target = (Entity)context.InputParameters["Target"];
+                    var factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
+                    var service = factory.CreateOrganizationService(context.UserId);
+                    service.Update(target);
+                }
+            }
+            """);
+        yield return Rule("DV0119", """
+            using Microsoft.Xrm.Sdk;
+            using Microsoft.Xrm.Sdk.Query;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    var context = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
+                    var factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
+                    var service = factory.CreateOrganizationService(context.UserId);
+                    service.Retrieve(context.PrimaryEntityName, context.PrimaryEntityId, new ColumnSet("name"));
+                }
+            }
+            """);
+        yield return Rule("DV0120", """
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    var url = "https://example.crm.dynamics.com/api/data/v9.2/accounts";
+                }
+            }
+            """);
     }
 
     public static IEnumerable<object[]> NegativeCases()
@@ -152,6 +352,122 @@ public sealed class AnalyzerTests
         yield return Rule("DV0002", """
             using Microsoft.PowerPlatform.Dataverse.Client;
             class Sample { object Run() => new ServiceClient("Url=https://example.test;"); }
+            """);
+        yield return Rule("DV0008", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                void Run(IOrganizationService service, Guid id)
+                {
+                    var account = service.Retrieve("account", id, new ColumnSet("name"));
+                }
+            }
+            """);
+        yield return Rule("DV0008", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                void Run(IOrganizationService service)
+                {
+                    var query = new QueryExpression("account") { PageInfo = new PagingInfo { Count = 100, PageNumber = 1 } };
+                    while (true)
+                    {
+                        var page = service.RetrieveMultiple(query);
+                        query.PageInfo.PageNumber++;
+                        if (page.Entities.Count == 0) break;
+                    }
+                }
+            }
+            """);
+        yield return Rule("DV0009", """
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                object Run()
+                {
+                    var condition = new ConditionExpression("name", ConditionOperator.Like, "contoso%");
+                    var xml = "<fetch><entity name='account'><filter><condition attribute='name' operator='like' value='contoso%' /></filter></entity></fetch>";
+                    return new object[] { condition, xml };
+                }
+            }
+            """);
+        yield return Rule("DV0010", """
+            using System.Security;
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                object Run(string name) =>
+                    new FetchExpression($"<fetch><entity name='account'><filter><condition attribute='name' operator='eq' value='{SecurityElement.Escape(name)}' /></filter></entity></fetch>");
+            }
+            """);
+        yield return Rule("DV0010", """
+            class Sample
+            {
+                string Run(string baseUrl) => baseUrl + "?$select=name";
+            }
+            """);
+        yield return Rule("DV0011", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            class Sample
+            {
+                Guid Run(Entity entity) => entity.GetAttributeValue<EntityReference>("parentid")?.Id ?? Guid.Empty;
+            }
+            """);
+        yield return Rule("DV0012", """
+            using System;
+            class Sample
+            {
+                Guid Run() => Guid.Empty;
+                string Id = "not-a-guid";
+            }
+            """);
+        yield return Rule("DV0012", """
+            using System.Runtime.InteropServices;
+            [Guid("11111111-2222-3333-4444-555555555555")]
+            class ComVisibleSample { }
+            """);
+        yield return Rule("DV0013", """
+            using Microsoft.Xrm.Sdk;
+            class Sample
+            {
+                object Run() => new OrganizationRequest("Update");
+            }
+            """);
+        yield return Rule("DV0014", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            class Sample
+            {
+                void Run(IOrganizationService service)
+                {
+                    var update = new Entity("account", Guid.NewGuid());
+                    update["name"] = "Contoso";
+                    service.Update(update);
+                }
+            }
+            """);
+        yield return Rule("DV0015", """
+            using Microsoft.Xrm.Sdk.Query;
+            class Sample
+            {
+                QueryExpression Run()
+                {
+                    var query = new QueryExpression("account") { Distinct = true };
+                    query.AddOrder(OrderType.Ascending, "name");
+                    return query;
+                }
+            }
+            """);
+        yield return Rule("DV0015", """
+            class Sample
+            {
+                string Run() => "<fetch distinct='true'><entity name='account'><attribute name='name' /><order attribute='name' /></entity></fetch>";
+            }
             """);
         yield return Rule("DV0003", """
             using System;
@@ -291,6 +607,95 @@ public sealed class AnalyzerTests
                 {
                     var task = System.Threading.Tasks.Task.FromResult(1);
                 }
+            }
+            """);
+        yield return Rule("DV0110", """
+            using DynamicsCrm.DevKit.Analyzers;
+            using Microsoft.Xrm.Sdk;
+            [CrmPluginRegistration("Update", "account", StageEnum.PostOperation, ExecutionModeEnum.Synchronous, "creditlimit,name", "step", 1, IsolationModeEnum.Sandbox)]
+            class ValidPlugin : IPlugin { public void Execute(System.IServiceProvider serviceProvider) { } }
+            """);
+        yield return Rule("DV0113", """
+            using System;
+            class Outer
+            {
+                void Run() { AppDomain.CurrentDomain.UnhandledException += OnUnhandled; }
+                static void OnUnhandled(object sender, UnhandledExceptionEventArgs args) { }
+            }
+            """);
+        yield return Rule("DV0114", """
+            using DynamicsCrm.DevKit.Analyzers;
+            using Microsoft.Xrm.Sdk;
+            [CrmPluginRegistration("Update", "account", StageEnum.PostOperation, ExecutionModeEnum.Synchronous, "name", "step", 1, IsolationModeEnum.Sandbox, Image1Name = "PreImage", Image1Attributes = "name")]
+            class ImagePlugin : IPlugin { public void Execute(System.IServiceProvider serviceProvider) { } }
+            """);
+        yield return Rule("DV0115", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    try { }
+                    catch (Exception) { throw; }
+                }
+            }
+            """);
+        yield return Rule("DV0116", """
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    var trace = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
+                    trace.Trace("ok");
+                }
+            }
+            """);
+        yield return Rule("DV0117", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    var factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
+                    factory.CreateOrganizationService(Guid.NewGuid());
+                }
+            }
+            """);
+        yield return Rule("DV0118", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    var factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
+                    var service = factory.CreateOrganizationService(Guid.NewGuid());
+                    var update = new Entity("account", Guid.NewGuid());
+                    service.Update(update);
+                }
+            }
+            """);
+        yield return Rule("DV0119", """
+            using System;
+            using Microsoft.Xrm.Sdk;
+            using Microsoft.Xrm.Sdk.Query;
+            class SamplePlugin : IPlugin
+            {
+                public void Execute(System.IServiceProvider serviceProvider)
+                {
+                    var factory = (IOrganizationServiceFactory)serviceProvider.GetService(typeof(IOrganizationServiceFactory));
+                    var service = factory.CreateOrganizationService(Guid.NewGuid());
+                    service.Retrieve("contact", Guid.NewGuid(), new ColumnSet("name"));
+                }
+            }
+            """);
+        yield return Rule("DV0120", """
+            class Sample
+            {
+                string Url = "https://example.crm.dynamics.com/api/data/v9.2/accounts";
             }
             """);
     }

@@ -163,7 +163,15 @@ test('odata rule reports binary concatenation and supports custom sanitizer name
 });
 
 test('rule metadata documents both rule names and messages', () => {
-    assert.deepEqual(Object.keys(plugin.rules).sort(), ['no-unsafe-fetchxml', 'no-unsafe-odata-query']);
+    assert.deepEqual(Object.keys(plugin.rules).sort(), [
+        'no-hardcoded-guid',
+        'no-leading-wildcard-filter',
+        'no-query-in-loop',
+        'no-unsafe-fetchxml',
+        'no-unsafe-odata-query',
+        'require-form-context-guard',
+        'require-query-select',
+    ]);
     assert.equal(plugin.rules['no-unsafe-fetchxml'].meta.schema[0].properties.sanitizers.type, 'array');
     assert.match(plugin.rules['no-unsafe-odata-query'].meta.messages.unsafeOData, /OData/);
 });
