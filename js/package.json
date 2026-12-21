@@ -1,6 +1,6 @@
 {
   "name": "@alm4dataverse/dataverse-analyzers",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Recommended ESLint preset for Microsoft Dataverse JavaScript, TypeScript and React projects.",
   "license": "MIT",
   "type": "module",
