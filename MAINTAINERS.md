@@ -29,6 +29,7 @@ The npm package is published from `.github/workflows/publish-npm.yml` through Gi
 - Workflow filename: `publish-npm.yml`
 - Environment name: `npm`
 - Allowed actions: `npm publish` enabled (and `npm stage publish` if staged releases are also wanted)
+- Tag patterns accepted by the workflow: shared `v*` release tags and npm-only `npm-v*` tags (use `npm-v0.2.0` when the .NET package version should not change)
 
 The workflow job runs in the `npm` GitHub environment with `id-token: write`, Node 24 and npm `11.21.3` (trusted publishing requires npm CLI 11.5.1 or later and Node 22.14.0 or later). No `NPM_TOKEN` secret is used.
 
